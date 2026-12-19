@@ -1,5 +1,30 @@
 import type { Trace, Job, Scenario } from "./protocol.ts";
 
+export type RequestTiming = {
+  path: string;
+  outcome: "pending" | "cancelled" | "served";
+  bytes: number;
+  ms: number | null;
+};
+
+// A client may close with transfers still queued on a shaped connection.
+// Never let late callbacks change the report while other trials run.
+export function snapshot(log: RequestTiming[]) {
+  const requests = structuredClone(log);
+  const tiles = requests.filter((r) => r.path.startsWith("/tile/"));
+  const served = tiles.filter((r) => r.outcome === "served");
+  return {
+    requests,
+    tiles: {
+      count: served.length,
+      cancelled: tiles.filter((r) => r.outcome === "cancelled").length,
+      pending: tiles.filter((r) => r.outcome === "pending").length,
+      bytes: served.reduce((n, t) => n + t.bytes, 0),
+      serveP95Ms: p95(served.map((t) => t.ms!)),
+    },
+  };
+}
+
 export function p95(values: number[]) {
   return (
     values.toSorted((a, b) => a - b)[Math.ceil(0.95 * values.length) - 1] ??

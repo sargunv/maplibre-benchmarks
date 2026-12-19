@@ -11,7 +11,7 @@ import { platform, arch, release, cpus } from "node:os";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 
-import { metrics, p95 } from "./measure.ts";
+import { metrics, snapshot, type RequestTiming } from "./measure.ts";
 import { harness, job, scenario, trace, type Trace } from "./protocol.ts";
 import { markdown } from "./report.ts";
 import { Cache, link, prepare } from "./resources.ts";
@@ -101,7 +101,7 @@ try {
         plan.duration + 90000,
       );
       const send = link(round ? network : { delayMs: 0, mbps: 0 });
-      const requests: { path: string; bytes: number; ms: number }[] = [];
+      const log: RequestTiming[] = [];
       const errors: string[] = [];
       let claimed = false;
       const makeJob = (url: string) =>
@@ -159,17 +159,30 @@ try {
           return;
         }
         const start = performance.now();
+        const entry: RequestTiming = {
+          path: resource,
+          outcome: "pending",
+          bytes: 0,
+          ms: null,
+        };
+        log.push(entry);
+        res.once("close", () => {
+          if (!res.writableFinished) {
+            entry.outcome = "cancelled";
+            entry.ms = performance.now() - start;
+          }
+        });
         try {
           const asset = await file(
             resource,
             "http://" + req.headers.host + token,
           );
+          if (res.destroyed) return;
           await send(asset.body.length);
-          requests.push({
-            path: resource,
-            bytes: asset.body.length,
-            ms: performance.now() - start,
-          });
+          if (res.destroyed) return;
+          entry.bytes = asset.body.length;
+          entry.outcome = "served";
+          entry.ms = performance.now() - start;
           res
             .writeHead(asset.status, { "Content-Type": asset.type })
             .end(asset.body);
@@ -204,8 +217,8 @@ try {
         const raw = await done.promise;
         if (!round) await cache.settle();
         raw.errors.push(...errors);
-        const tiles = requests.filter((r) => r.path.startsWith("/tile/"));
-        if (!tiles.length) raw.errors.push("No tile responses");
+        const { requests, tiles } = snapshot(log);
+        if (!tiles.count) raw.errors.push("No tile responses");
         const summary = metrics(input, makeJob(origin), raw);
         if (round) {
           const result = {
@@ -216,11 +229,7 @@ try {
             viewport: [plan.width, plan.height],
             resources: cache.size,
             summary,
-            tiles: {
-              count: tiles.length,
-              bytes: tiles.reduce((n, t) => n + t.bytes, 0),
-              serveP95Ms: p95(tiles.map((t) => t.ms)),
-            },
+            tiles,
             trace: raw,
             requests,
           };

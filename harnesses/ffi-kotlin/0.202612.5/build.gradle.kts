@@ -3,7 +3,11 @@ plugins {
   application
 }
 
-repositories { mavenCentral() }
+repositories {
+  if (System.getenv("GITHUB_ACTIONS") == "true")
+    maven("https://maven-central.storage-download.googleapis.com/maven2/")
+  mavenCentral()
+}
 
 kotlin { jvmToolchain(25) }
 

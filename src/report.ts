@@ -7,7 +7,12 @@ type Result = Identity &
     | { invalid: string }
     | {
         summary: ReturnType<typeof metrics>;
-        tiles: { count: number; serveP95Ms: number | null };
+        tiles: {
+          count: number;
+          cancelled: number;
+          pending: number;
+          serveP95Ms: number | null;
+        };
         trace: { environment: string };
       }
   );
@@ -25,7 +30,7 @@ export function markdown(
     "",
     "Times are in milliseconds. Compare matching devices and surfaces. Frame callbacks are a proxy for what appeared on screen. The JSON report includes raw timestamps and resource timings.",
     "",
-    "| Scenario | Round | SDK | Engine | Surface | First frame | Load | Tiles | Tile serve p95 |",
+    "| Scenario | Round | SDK | Engine | Surface | First frame | Load | Tiles served / cancelled / pending | Tile serve p95 |",
     "|---|---:|---|---|---|---:|---:|---:|---:|",
   ];
   const actions = [
@@ -46,7 +51,7 @@ export function markdown(
     }
     environments.add(`- ${h.id} — ${r.trace.environment}`);
     lines.push(
-      `${id} ${h.version} | ${h.engine} ${h.engineVersion.slice(0, 16)} | ${h.surface} | ${ms(r.summary.firstFrameMs)} | ${ms(r.summary.readyMs)} | ${r.tiles.count} | ${ms(r.tiles.serveP95Ms)} |`,
+      `${id} ${h.version} | ${h.engine} ${h.engineVersion.slice(0, 16)} | ${h.surface} | ${ms(r.summary.firstFrameMs)} | ${ms(r.summary.readyMs)} | ${r.tiles.count} / ${r.tiles.cancelled} / ${r.tiles.pending} | ${ms(r.tiles.serveP95Ms)} |`,
     );
     for (const [i, a] of r.summary.actions.entries()) {
       const c = a.cadence;

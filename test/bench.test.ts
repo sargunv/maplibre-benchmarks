@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { metrics, p95 } from "../src/measure.ts";
+import { metrics, p95, snapshot, type RequestTiming } from "../src/measure.ts";
 import { compile, scenario, harness, job, trace } from "../src/protocol.ts";
 import { markdown } from "../src/report.ts";
 import { Cache, prepare, link } from "../src/resources.ts";
@@ -85,7 +85,7 @@ await test("measure action boundaries and count at most one callback per 60 Hz s
           round: 1,
           harness: harness(read("harnesses/gl-js/6.22.0/harness.json")),
           summary: result,
-          tiles: { count: 2, serveP95Ms: 8 },
+          tiles: { count: 2, cancelled: 0, pending: 0, serveP95Ms: 8 },
           trace: valid,
         },
       ],
@@ -144,4 +144,29 @@ await test("latency and a shared transfer budget delay concurrent responses", as
   const start = performance.now();
   await Promise.all([send(25000), send(25000)]);
   assert.ok(performance.now() - start >= 59);
+});
+
+await test("pending and cancelled transfers cannot change a finished trial", () => {
+  const late: RequestTiming = {
+    path: "/tile/0/2/1/1.pbf",
+    outcome: "pending",
+    bytes: 0,
+    ms: null,
+  };
+  const report = snapshot([
+    late,
+    { ...late, outcome: "served", bytes: 400, ms: 25 },
+    { ...late, outcome: "cancelled", ms: 120 },
+    { ...late, path: "/style.json", outcome: "served", bytes: 500, ms: 10 },
+  ]);
+  late.outcome = "served";
+  late.ms = 250;
+  assert.equal(report.requests[0]?.outcome, "pending");
+  assert.deepEqual(report.tiles, {
+    count: 1,
+    bytes: 400,
+    cancelled: 1,
+    pending: 1,
+    serveP95Ms: 25,
+  });
 });

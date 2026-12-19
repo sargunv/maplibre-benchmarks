@@ -97,9 +97,12 @@ errors even when some frames rendered.
   it with omitted samples and frame gaps. The binding's timer, scheduler and
   event-delivery costs affect all three.
 - **Tile serve p95** measures request arrival through response scheduling on the
-  local server. Tile count and bytes describe demand. Rendering, parsing and
-  presentation are outside that interval. Use load time to interpret the visible
-  effect of delayed resources.
+  local server for served tiles. The log is frozen when the harness returns. A
+  connection closed before the response is cancelled. Transfers still in
+  progress are pending. Neither contributes to served bytes or latency.
+  Bandwidth already reserved on the FIFO link stays reserved on cancellation.
+  Rendering, parsing and presentation are outside that interval. Use load time
+  to interpret the visible effect of delayed resources.
 - **Invalid trials** carry an error and produce no summary. Traces with missing
   endpoints, reversed clocks, SDK errors, zero tiles or resource misses cannot
   silently appear as fast results. The process exits nonzero.
