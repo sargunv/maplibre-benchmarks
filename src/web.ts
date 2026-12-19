@@ -72,12 +72,17 @@ export async function openWebPage(
               const at = performance.now();
               const result: unknown = Reflect.apply(fn, this, args);
               const duration = performance.now() - at;
-              if (duration >= 5)
+              if (duration >= 5 || name === "linkProgram")
                 console.log(
                   "profile gl",
                   at.toFixed(1),
                   duration.toFixed(1),
                   name,
+                  name === "getProgramParameter" && args[1] === gl.LINK_STATUS
+                    ? "LINK_STATUS"
+                    : name === "getError"
+                      ? result
+                      : "",
                 );
               return result;
             },

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:maplibre/maplibre.dart';
 
@@ -36,7 +37,10 @@ class Adapter {
       style = controller;
       styled();
     },
-    onLoadingFinished: (_) => ready(),
+    // GL JS can go idle on the placeholder while the URL is in flight.
+    // The plugin's one-shot load callback would then miss the real style.
+    onIdle: kIsWeb ? (_) => ready() : null,
+    onLoadingFinished: kIsWeb ? null : (_) => ready(),
     onRenderFrame: (event) => frame(event.fullyRendered ?? webFull),
   );
 

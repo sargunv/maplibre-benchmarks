@@ -180,10 +180,10 @@ from different runs can use different upstream styles and data.
 ## Browser diagnostics
 
 Set `BENCH_PROFILE=1` for a separate diagnostic run. Chromium logs resource
-timings, long main-thread tasks and selected WebGL2 calls taking at least 5 ms
-to stderr. Timestamps use the page time origin. A slow synchronous GL query can
-include waiting for earlier GPU work. Instrumentation changes timings, so leave
-it off for comparisons.
+timings, long main-thread tasks, program links and selected WebGL2 calls taking
+at least 5 ms to stderr. Timestamps use the page time origin. A slow synchronous
+GL query can include waiting for earlier GPU work. Instrumentation changes
+timings, so leave it off for comparisons.
 
 ## Wrapper measurement details
 
