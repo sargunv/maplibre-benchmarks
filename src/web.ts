@@ -45,12 +45,74 @@ export async function openWebPage(
       deviceScaleFactor: 1,
       serviceWorkers: "block",
     });
+    if (process.env.BENCH_PROFILE) {
+      await page.addInitScript(() => {
+        // Diagnostics only. Interception itself changes the workload.
+        const gl = WebGL2RenderingContext.prototype;
+        for (const name of [
+          "compileShader",
+          "linkProgram",
+          "getProgramParameter",
+          "getShaderParameter",
+          "getAttribLocation",
+          "getUniformLocation",
+          "useProgram",
+          "texImage2D",
+          "bufferData",
+          "drawElements",
+          "drawArrays",
+          "getError",
+          "finish",
+        ] as const) {
+          const fn = gl[name];
+          Object.defineProperty(gl, name, {
+            configurable: true,
+            writable: true,
+            value: function (this: WebGL2RenderingContext, ...args: unknown[]) {
+              const at = performance.now();
+              const result: unknown = Reflect.apply(fn, this, args);
+              const duration = performance.now() - at;
+              if (duration >= 5)
+                console.log(
+                  "profile gl",
+                  at.toFixed(1),
+                  duration.toFixed(1),
+                  name,
+                );
+              return result;
+            },
+          });
+        }
+        for (const type of ["longtask", "resource"]) {
+          new PerformanceObserver((list) => {
+            for (const e of list.getEntries()) {
+              if (
+                type === "resource" &&
+                !/\/(style\.json|tile|glyph|sprite|trace|job)\b/.test(e.name)
+              )
+                continue;
+              console.log(
+                "profile",
+                type,
+                e.startTime.toFixed(1),
+                e.duration.toFixed(1),
+                e.name,
+              );
+            }
+          }).observe({ type });
+        }
+      });
+    }
     const prefix = "/apps/" + id + "/";
     const origin = new URL(url).origin;
     page.on("pageerror", fail);
     page.on("crash", () => fail(Error(id + " crashed")));
     page.on("console", (msg) => {
-      if (msg.type() === "error" || process.env.BENCH_DEBUG)
+      if (
+        msg.type() === "error" ||
+        process.env.BENCH_DEBUG ||
+        (process.env.BENCH_PROFILE && msg.text().startsWith("profile "))
+      )
         console.error(msg.text());
     });
     await page.context().route("**/*", async (route) => {

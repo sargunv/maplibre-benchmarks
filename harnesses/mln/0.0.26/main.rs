@@ -14,7 +14,7 @@ use serde::Deserialize;
 use serde_json::json;
 use std::{
     ffi::{CString, c_char},
-    sync::{Condvar, Mutex, OnceLock},
+    sync::{Condvar, Mutex},
     thread::sleep,
     time::{Duration, Instant},
 };
@@ -39,6 +39,8 @@ struct Sample {
 struct Job {
     protocol: u8,
     style: String,
+    #[serde(rename = "warmStyle")]
+    warm_style: Option<String>,
     width: u32,
     height: u32,
     initial: Camera,
@@ -80,25 +82,31 @@ extern "C" fn await_command() {
 struct Events {
     frames: Vec<f64>,
     ready: Option<f64>,
+    styled: Option<f64>,
+    full: Option<f64>,
     errors: Vec<String>,
 }
-static EPOCH: OnceLock<Instant> = OnceLock::new();
+static EPOCH: Mutex<Option<Instant>> = Mutex::new(None);
 static EVENTS: std::sync::LazyLock<Mutex<Events>> = std::sync::LazyLock::new(Default::default);
 fn now() -> f64 {
-    EPOCH.get().unwrap().elapsed().as_secs_f64() * 1000.0
+    EPOCH.lock().unwrap().unwrap().elapsed().as_secs_f64() * 1000.0
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn record_event(kind: u32) {
-    if EPOCH.get().is_none() {
+extern "C" fn record_event(kind: u32, full: bool) {
+    if EPOCH.lock().unwrap().is_none() {
         return;
     }
     let mut log = EVENTS.lock().unwrap();
     if kind == EventType::MapStyleLoaded as u32 {
-        log.frames.clear()
+        log.styled.get_or_insert_with(now);
     }
-    if kind == EventType::MapRenderFrameFinished as u32 {
-        log.frames.push(now())
+    if kind == EventType::MapRenderFrameFinished as u32 && log.styled.is_some() {
+        let at = now();
+        log.frames.push(at);
+        if full {
+            log.full.get_or_insert(at);
+        }
     }
     if kind == EventType::MapLoadingFinished as u32 {
         log.ready.get_or_insert_with(now);
@@ -125,7 +133,8 @@ impl View {
         runtime
             .set_event_handler(|events| {
                 for e in events {
-                    record_event(e.kind.event_type() as u32)
+                    let full = matches!(&e.kind,mln_runtime::RuntimeEventKind::Map(mln_engine::map::MapEvent::RenderFrameFinished(status)) if status.mode == mln_engine::RenderMode::Full);
+                    record_event(e.kind.event_type() as u32,full)
                 }
             })
             .unwrap()
@@ -236,10 +245,21 @@ fn main() {
         .read_json()
         .unwrap();
     assert_eq!(job.protocol, 1);
-    let view = View::new(&args[1], &job);
+    let mut trace = run(&args[1], &job, &job.style, false);
+    if let Some(url) = &job.warm_style {
+        trace["warm"] = run(&args[1], &job, url, true);
+    }
+    println!("{trace}");
+}
+
+fn run(api: &str, job: &Job, url: &str, warm: bool) -> serde_json::Value {
+    let created = Instant::now();
+    let view = View::new(api, job);
     view.camera(&job.initial);
-    EPOCH.set(Instant::now()).unwrap();
-    view.style(&job.style);
+    let epoch = Instant::now();
+    let init = epoch.duration_since(created).as_secs_f64() * 1000.;
+    *EPOCH.lock().unwrap() = Some(epoch);
+    view.style(url);
     let mut tick = 0.0;
     let mut pump = |target: f64| {
         while now() < target {
@@ -265,26 +285,30 @@ fn main() {
     pump(ready + 500.0);
     let start = now();
     let mut sent = Vec::new();
-    for (index, s) in job.samples.iter().enumerate() {
-        pump(start + s.at);
-        let time = now();
-        if job
-            .samples
-            .get(index + 1)
-            .is_some_and(|next| next.action == s.action && time >= start + next.at)
-        {
-            continue;
+    if !warm {
+        for (index, s) in job.samples.iter().enumerate() {
+            pump(start + s.at);
+            let time = now();
+            if job
+                .samples
+                .get(index + 1)
+                .is_some_and(|next| next.action == s.action && time >= start + next.at)
+            {
+                continue;
+            }
+            view.apply(s);
+            sent.push(json!({"index":index,"time":time}));
         }
-        view.apply(s);
-        sent.push(json!({"index":index,"time":time}));
+        pump(start + job.duration + 1000.0);
     }
-    pump(start + job.duration + 1000.0);
     let end = now();
     view.close();
-    let mut events = EVENTS.lock().unwrap();
+    *EPOCH.lock().unwrap() = None;
+    let mut events = std::mem::take(&mut *EVENTS.lock().unwrap());
     events.frames.retain(|time| *time <= end);
-    println!(
-        "{}",
-        json!({"protocol":1,"ready":ready,"start":start,"end":end,"frames":events.frames,"sent":sent,"errors":events.errors,"environment":format!("{} {}",std::env::consts::OS,std::env::consts::ARCH)})
-    );
+    let mut value = json!({"init":init,"styled":events.styled,"protocol":1,"ready":ready,"start":start,"end":end,"frames":events.frames,"sent":sent,"errors":events.errors,"environment":format!("{} {}",std::env::consts::OS,std::env::consts::ARCH)});
+    if let Some(full) = events.full {
+        value["full"] = json!(full);
+    }
+    value
 }

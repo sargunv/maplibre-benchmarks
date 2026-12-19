@@ -10,9 +10,10 @@ Uri pollUrl(String sdk) {
 }
 
 const channel = MethodChannel('mapbench/events');
-void bindEvents(void Function() frame, void Function() ready) {
+bool get webFull => false;
+void bindEvents(void Function(bool) frame, void Function() ready) {
   channel.setMethodCallHandler((call) async {
-    if (call.method == 'frame') frame();
+    if (call.method == 'frame') frame(call.arguments == true);
     if (call.method == 'ready') ready();
   });
 }

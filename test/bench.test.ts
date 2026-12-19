@@ -116,6 +116,43 @@ await test("web app assets stay inside the selected build directory", () => {
   assert.throws(() => webFile(root, "0.4.1"));
 });
 
+await test("map setup, style, first and full frames use separate clocks for both maps", () => {
+  const request = job({
+    ...sampleJob,
+    warmStyle: "http://localhost/warm/style.json",
+  });
+  const first = { ...valid, init: 125, styled: 25, full: 100 };
+  const warm = { ...first, init: 15, sent: [], end: 600, frames: [50, 100] };
+  const t = trace({ ...first, warm });
+  const summary = metrics(paris, request, t);
+  assert.equal(summary.initMs, 125);
+  assert.equal(summary.styleMs, 25);
+  assert.equal(summary.firstFrameMs, 50);
+  assert.equal(summary.fullFrameMs, 100);
+  assert.equal(summary.createToFullMs, 225);
+  assert.equal(summary.warm?.createToFullMs, 115);
+  assert.equal(metrics(paris, sampleJob, valid).fullFrameMs, null);
+  assert.equal(
+    metrics(paris, sampleJob, { ...first, full: 605 }).fullFrameMs,
+    null,
+  );
+  assert.throws(() => metrics(paris, request, first));
+  assert.throws(() =>
+    metrics(paris, request, { ...t, warm: { ...warm, full: 60 } }),
+  );
+  assert.throws(() =>
+    metrics(paris, request, { ...t, warm: { ...warm, styled: 75 } }),
+  );
+  assert.throws(() =>
+    metrics(paris, request, {
+      ...t,
+      warm: { ...warm, errors: ["tile failed"] },
+    }),
+  );
+  assert.throws(() => metrics(paris, request, { ...t, warm: first }));
+  assert.throws(() => trace({ ...first, init: -1 }));
+});
+
 await test("motion has identical endpoints, a zoom-out arc, and a single jump", () => {
   const flight = plan.samples.filter((s) => s.action === 1);
   assert.equal(flight.length, 204);

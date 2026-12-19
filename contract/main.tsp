@@ -39,6 +39,7 @@ model Sample {
 @jsonSchema model Job {
   protocol: 1;
   style: url;
+  warmStyle?: url;
   width: int32;
   height: int32;
   initial: Camera;
@@ -49,15 +50,23 @@ model Dispatch {
   index: int32;
   time: float64;
 }
-@jsonSchema model Trace {
+model Pass {
+  @minValue(0) `init`?: float64;
+  @minValue(0) styled?: float64;
+  @minValue(0) full?: float64;
   protocol: 1;
   @minValue(0) ready: float64;
   @minValue(0) start: float64;
   @minValue(0) end: float64;
   @minItems(1) frames: float64[];
-  @minItems(1) sent: Dispatch[];
+  sent: Dispatch[];
   errors: string[];
   environment: string;
+}
+@jsonSchema model Trace {
+  ...OmitProperties<Pass, "sent">;
+  @minItems(1) sent: Dispatch[];
+  warm?: Pass;
 }
 @jsonSchema model Harness {
   id: string;

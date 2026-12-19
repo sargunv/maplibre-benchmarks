@@ -22,6 +22,14 @@ mise run bench -- --scenario paris --harness 'gl-js,ffi-node'
 In PowerShell, quote comma-separated arguments. The default runs Paris on GL JS.
 The browser task installs Playwright's Chromium. Set `HEADED=1` to see the map.
 
+Use `--warm` to time a second map in the same process after each scenario. The
+second map receives fresh local URLs for the same captured resources. It only
+runs the startup portion. Rebuild previously installed apps to use it.
+
+```sh
+mise run bench -- --warm --scenario all --harness 'gl-js,ffi-node'
+```
+
 Build the direct mln-rs driver and Kotlin/JVM app once. This example runs three
 rounds in rotating order and adds 35 ms of delay to each map resource response
 with a shared 12 Mbps download budget.
@@ -190,10 +198,16 @@ mise run bench -- --scenario tokyo --harness 'android,ios'
 
 ## Reading results
 
-Start with **load time**, **longest frame gap** and **gaps above 50 ms**. A gap
-can be visible even when an average frame rate looks good. Check **sent /
-planned** to see if the harness missed updates. A low next-frame time means a
-render callback followed a command quickly. A frame already in flight may have
+Read **Map startup** first. Init ends when the harness assigns the scenario
+style. Style, first frame, full frame and SDK ready each measure from that
+assignment. Total to full adds init to the full frame timestamp. A first frame
+can show a partially loaded map. SDK readiness has different meanings across
+implementations, especially for web plugins that wait for idle.
+
+For motion, start with **longest frame gap** and **gaps above 50 ms**. A gap can
+be visible even when an average frame rate looks good. Check **sent / planned**
+to see if the harness missed updates. A low next-frame time means a render
+callback followed a command quickly. A frame already in flight may have
 triggered it.
 
 Render events are proxies. Offscreen rendering omits display presentation.

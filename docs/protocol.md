@@ -68,7 +68,7 @@ version.
 
 Choose one transport. Paths can use `$dir` for the manifest directory and
 `$arch` for the controller architecture. A trial has its action duration plus 90
-seconds to finish.
+seconds to finish, plus another 90 seconds when measuring a second map.
 
 - `command` starts a child without a shell. The runner appends a local job URL
   and reads one JSON trace from the final line of stdout. Send diagnostics to
@@ -96,23 +96,60 @@ source and layer. They add a radius-4, #e64a19 circle above the base style and
 drive its opacity and GeoJSON from the same samples. Other clients receive that
 layer in the local style document.
 
-Create a fresh map, set the initial camera, start a monotonic clock immediately
-before setting the style and record render callbacks after style load. Record
-the first map load completion, wait 500 ms and record the actual sequence start.
-Dispatch each due sample, skipping superseded samples within the same action and
-always delivering the endpoint. Record each dispatched index and time. Continue
-observing for one second after the final action. The offscreen drivers request
-changed frames at 60 Hz. Only completed map frame events enter the trace. Return
-errors even when some frames rendered.
+Start a monotonic timer before creating the map. Record `init` when assigning
+the scenario style and use that assignment as zero for every other timestamp.
+Record `styled` on the first matching style callback, append post-style frame
+times to `frames` and store the first complete frame's exact timestamp in `full`
+if available. Exclude placeholder style events. Record the first map load
+completion, wait 500 ms and record the actual sequence start. Dispatch each due
+sample, skipping superseded samples within the same action and always delivering
+the endpoint. Record each dispatched index and time. Continue observing for one
+second after the final action. The offscreen drivers request changed frames at
+60 Hz. Only completed map frame events enter the trace. Return errors even when
+some frames rendered.
+
+## First and second maps
+
+App launch, SDK imports and downloading the job precede measurement. A cold map
+is the first in a fresh process or browser. Pass an Android serial or simulator
+UDID to get a fresh mobile process. A manually opened companion can already be
+warm. OS and driver caches can survive process restarts.
+
+The first map runs the complete workload. With `--warm` the job includes
+`warmStyle`. Dispose the first map and create a second one in the same process,
+browser page or app. Use the original camera and layer setup. The second map
+receives fresh URLs for all resources, with the same delay and bandwidth
+settings. Wait 500 ms after readiness, skip actions and return the second pass
+as `warm` in the original trace, with its own clock and an empty `sent` list.
+Only the first map contributes action metrics. Each pass must serve tiles.
+Either pass can invalidate the pair.
+
+The first map's resource log covers the entire scenario. The separate
+`warmResources` log covers startup alone. Request `at` timestamps use the
+controller's trial clock. Do not subtract them from client frame timestamps.
 
 ## Interpret a trace
 
-- **First frame** measures style assignment to the first post-style render
-  callback. It can contain partial geometry. **Load** ends at the SDK's initial
-  map load callback. Compose uses its first fully rendered frame after style
-  load. App startup and job download precede the clock. In wrappers that take a
-  style at construction, the clock includes view creation and graphics setup. In
-  the standalone native apps it starts at style assignment.
+- **Init** measures map creation through assignment of the scenario style.
+  Compose waits for a complete frame of an empty inline style. Flutter and React
+  Native wait for their empty style's load signal before changing the style
+  property. GL JS and the native apps assign the style once the map is
+  available. Offscreen drivers include runtime creation and target attachment.
+  Deferred setup can continue after assignment.
+- **Style** ends at the SDK's style-loaded event. This can include scheduling,
+  parsing and callback delivery. **First frame** ends at the first subsequent
+  map render callback, even with partial geometry.
+- **Full frame** uses the first post-style callback with the SDK's full flag.
+  For GL JS and both Flutter web plugins, the map must report `loaded()` and
+  `areTilesLoaded()` at render time. A missing signal before the action sequence
+  yields null. This is the renderer's assessment of completeness. **Total to
+  full** adds init to full frame. These events do not establish when pixels
+  reached the display.
+- **SDK ready** records the map load callback used for action scheduling.
+  Compose uses its first full frame. Both Flutter web plugins use idle for style
+  changes. Ready can be later or earlier than the full frame. The 500 ms
+  settling period is excluded from all startup measurements. Older traces can
+  omit the new fields and include wrapper setup in ready.
 - **Next frame** measures the first command of an action to the following render
   event in that window, including the tail for the last action. A missing event
   yields null. This is a responsiveness proxy. It cannot identify the particular
@@ -139,6 +176,14 @@ errors even when some frames rendered.
 No synthetic overall score is computed. Repeat on the same host and inspect
 individual rounds, including their order, before drawing conclusions. Results
 from different runs can use different upstream styles and data.
+
+## Browser diagnostics
+
+Set `BENCH_PROFILE=1` for a separate diagnostic run. Chromium logs resource
+timings, long main-thread tasks and selected WebGL2 calls taking at least 5 ms
+to stderr. Timestamps use the page time origin. A slow synchronous GL query can
+include waiting for earlier GPU work. Instrumentation changes timings, so leave
+it off for comparisons.
 
 ## Wrapper measurement details
 

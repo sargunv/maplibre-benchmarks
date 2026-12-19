@@ -20,6 +20,7 @@ import { openWebPage } from "./web.ts";
 const { values: args } = parseArgs({
   options: {
     list: { type: "boolean" },
+    warm: { type: "boolean" },
     scenario: { type: "string", default: "paris" },
     harness: { type: "string", default: "gl-js" },
     repeat: { type: "string", default: "1" },
@@ -147,14 +148,19 @@ try {
       const done = Promise.withResolvers<Trace>();
       const timeout = setTimeout(
         () => done.reject(Error(label + " timeout")),
-        plan.duration + 90000,
+        plan.duration + (args.warm ? 180000 : 90000),
       );
       const send = link(round ? network : { delayMs: 0, mbps: 0 });
       const log: RequestTiming[] = [];
+      const trialStart = performance.now();
       const errors: string[] = [];
       let claimed = false;
       const makeJob = (url: string) =>
-        job({ ...plan, style: url + token + "/style.json" });
+        job({
+          ...plan,
+          style: url + token + "/style.json",
+          ...(args.warm && { warmStyle: url + token + "/warm/style.json" }),
+        });
       handle = async (req, res) => {
         const path = new URL(req.url!, origin).pathname;
         if (path.startsWith("/next/")) {
@@ -177,7 +183,9 @@ try {
           res.writeHead(404).end();
           return;
         }
-        const resource = path.slice(token.length);
+        const warm = args.warm && path.startsWith(token + "/warm/");
+        const base = token + (warm ? "/warm" : "");
+        const resource = path.slice(base.length);
         if (resource === "/job") {
           res.end(JSON.stringify(makeJob(origin)));
           return;
@@ -198,6 +206,8 @@ try {
         const start = performance.now();
         const entry: RequestTiming = {
           path: resource,
+          ...(warm && { warm: true }),
+          at: start - trialStart,
           outcome: "pending",
           bytes: 0,
           ms: null,
@@ -212,7 +222,7 @@ try {
         try {
           const asset = await file(
             resource,
-            "http://" + req.headers.host + token,
+            "http://" + req.headers.host + base,
             spec.sdkOverlay,
           );
           if (res.destroyed) return;
@@ -282,7 +292,12 @@ try {
         const raw = await done.promise;
         if (!round) await cache.settle();
         raw.errors.push(...errors);
-        const { requests, tiles } = snapshot(log);
+        const { requests, tiles } = snapshot(log.filter((r) => !r.warm));
+        const warmResources = args.warm
+          ? snapshot(log.filter((r) => r.warm))
+          : undefined;
+        if (warmResources && !warmResources.tiles.count)
+          raw.errors.push("No warm tile responses");
         if (!tiles.count) raw.errors.push("No tile responses");
         const summary = metrics(input, makeJob(origin), raw);
         if (round) {
@@ -298,6 +313,7 @@ try {
             tiles,
             trace: raw,
             requests,
+            warmResources,
           };
           rows.push(result);
           console.log(JSON.stringify(summary));

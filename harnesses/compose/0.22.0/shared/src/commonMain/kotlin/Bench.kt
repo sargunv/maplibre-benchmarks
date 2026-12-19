@@ -47,10 +47,19 @@ fun Bench(platform: String, origin: String, jobUrl: String? = null) {
     }
   }
   job?.let {
-    key(it["style"]) {
-      Trial(it, "$platform Compose ${LocalDensity.current.density}x") { url, trace ->
-        client.post(url) { setBody(trace.toString()) }
-        job = null
+    val original = it
+    var cold by remember(original) { mutableStateOf<JsonObject?>(null) }
+    val warm = cold != null
+    val url = original.getValue(if (warm) "warmStyle" else "style").jsonPrimitive.content
+    key(url) {
+      Trial(original, url, warm, "$platform Compose ${LocalDensity.current.density}x") { trace ->
+        if (!warm && "warmStyle" in original) cold = trace
+        else {
+          val result = cold?.let { JsonObject(it + ("warm" to trace)) } ?: trace
+          val style = original.getValue("style").jsonPrimitive.content
+          client.post(style.substringBeforeLast('/') + "/trace") { setBody(result.toString()) }
+          job = null
+        }
       }
     }
   }
@@ -59,19 +68,21 @@ fun Bench(platform: String, origin: String, jobUrl: String? = null) {
 @Composable
 private fun Trial(
   job: JsonObject,
+  url: String,
+  warm: Boolean,
   environment: String,
-  finish: suspend (String, JsonObject) -> Unit,
+  finish: suspend (JsonObject) -> Unit,
 ) {
-  val url = job.getValue("style").jsonPrimitive.content
   val samples = remember { job.getValue("samples").jsonArray.map { it.jsonObject } }
   val overlay = remember { samples.any { "data" in it || "opacity" in it } }
   val initial = job.getValue("initial").jsonObject
   var data by remember { mutableStateOf("""{"type":"FeatureCollection","features":[]}""") }
   var alpha by remember { mutableFloatStateOf(1f) }
-  val epoch = remember { TimeSource.Monotonic.markNow() }
+  var assigned by remember { mutableStateOf(false) }
+  val created = remember { TimeSource.Monotonic.markNow() }
   val map =
     rememberMapState(
-      baseStyle = BaseStyle.Uri(url),
+      baseStyle = if (assigned) BaseStyle.Uri(url) else BaseStyle.Empty,
       initialCameraPosition =
         CameraPosition(
           initial.center(),
@@ -80,7 +91,7 @@ private fun Trial(
           initial.num("pitch"),
         ),
     ) {
-      if (overlay) {
+      if (assigned && overlay) {
         val points = rememberGeoJsonSource(GeoJsonData.JsonString(data))
         CircleLayer(id = "observations", source = points) {
           color = const(Color(0xffe64a19))
@@ -90,19 +101,27 @@ private fun Trial(
       }
     }
   LaunchedEffect(map) {
+    var epoch = created
+    var init = 0.0
     fun now() = epoch.elapsedNow().inWholeNanoseconds / 1e6
     val frames = mutableListOf<JsonElement>()
     val sent = mutableListOf<JsonElement>()
     val errors = mutableListOf<JsonElement>()
-    var styled = false
+    var styled: Double? = null
+    var blankParsed = false
     val ready = CompletableDeferred<Double>()
     val collector =
       launch(start = CoroutineStart.UNDISPATCHED) {
         map.events.collect {
           when (it) {
-            MapEvent.StyleLoaded -> styled = true
+            MapEvent.StyleLoaded ->
+              if (!assigned) blankParsed = true else if (styled == null) styled = now()
             is MapEvent.FrameRendered ->
-              if (styled) {
+              if (!assigned && blankParsed && it.stats.mode == RenderStats.Mode.Full) {
+                epoch = TimeSource.Monotonic.markNow()
+                init = (epoch - created).inWholeNanoseconds / 1e6
+                assigned = true
+              } else if (styled != null) {
                 val time = now()
                 frames.add(JsonPrimitive(time))
                 if (it.stats.mode == RenderStats.Mode.Full) ready.complete(time)
@@ -120,38 +139,41 @@ private fun Trial(
     delay(500)
     val start = withFrameNanos { now() }
     var index = 0
-    do {
-      val elapsed = now() - start
-      while (index < samples.size && samples[index].num("at") <= elapsed) {
-        val i = index++
-        val sample = samples[i]
-        val next = samples.getOrNull(index)
-        if (next != null && next["action"] == sample["action"] && next.num("at") <= elapsed)
-          continue
-        sent.add(
-          buildJsonObject {
-            put("index", i)
-            put("time", now())
-          },
-        )
-        sample["camera"]?.jsonObject?.let {
-          map.moveCamera(
-            CameraUpdate(it.center(), it.num("zoom"), it.num("bearing"), it.num("pitch")),
+    if (!warm)
+      do {
+        val elapsed = now() - start
+        while (index < samples.size && samples[index].num("at") <= elapsed) {
+          val i = index++
+          val sample = samples[i]
+          val next = samples.getOrNull(index)
+          if (next != null && next["action"] == sample["action"] && next.num("at") <= elapsed)
+            continue
+          sent.add(
+            buildJsonObject {
+              put("index", i)
+              put("time", now())
+            },
           )
+          sample["camera"]?.jsonObject?.let {
+            map.moveCamera(
+              CameraUpdate(it.center(), it.num("zoom"), it.num("bearing"), it.num("pitch")),
+            )
+          }
+          sample["opacity"]?.let { alpha = it.jsonPrimitive.float }
+          sample["data"]?.let { data = it.jsonPrimitive.content }
         }
-        sample["opacity"]?.let { alpha = it.jsonPrimitive.float }
-        sample["data"]?.let { data = it.jsonPrimitive.content }
-      }
-      if (elapsed >= job.num("duration") + 1000) break
-      withFrameNanos {}
-    } while (true)
+        if (elapsed >= job.num("duration") + 1000) break
+        withFrameNanos {}
+      } while (true)
     collector.cancelAndJoin()
     finish(
-      url.substringBeforeLast('/') + "/trace",
       buildJsonObject {
         put("protocol", 1)
         put("environment", environment)
         put("ready", loaded)
+        put("init", init)
+        put("styled", requireNotNull(styled))
+        put("full", loaded)
         put("start", start)
         put("end", now())
         put("frames", JsonArray(frames))

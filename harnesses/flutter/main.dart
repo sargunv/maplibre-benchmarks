@@ -23,6 +23,7 @@ class Root extends StatefulWidget {
 class _RootState extends State<Root> {
   final client = http.Client();
   Json? job;
+  Json? cold;
 
   @override
   void initState() {
@@ -47,8 +48,23 @@ class _RootState extends State<Root> {
   }
 
   Future<void> submit(Json trace) async {
-    final url = Uri.parse(job!['style']).resolve('trace');
-    await client.post(url, body: jsonEncode(trace));
+    if (cold == null && job!['warmStyle'] != null) {
+      final next = {...job!, 'style': job!['warmStyle']};
+      setState(() {
+        cold = trace;
+        job = null;
+      });
+      await WidgetsBinding.instance.endOfFrame;
+      if (mounted) setState(() => job = next);
+      return;
+    }
+    final url = Uri.parse(job!['style'])
+        .resolve(cold == null ? 'trace' : '../trace');
+    await client.post(
+      url,
+      body: jsonEncode(cold == null ? trace : {...cold!, 'warm': trace}),
+    );
+    cold = null;
     if (jobUrl != null) return;
     if (!mounted) return;
     setState(() => job = null);
@@ -65,7 +81,12 @@ class _RootState extends State<Root> {
           : SizedBox(
               width: job!['width'].toDouble(),
               height: job!['height'].toDouble(),
-              child: Trial(job!, submit, key: ValueKey(job!['style'])),
+              child: Trial(
+                job!,
+                submit,
+                cold != null,
+                key: ValueKey(job!['style']),
+              ),
             ),
     ),
   );
@@ -74,7 +95,8 @@ class _RootState extends State<Root> {
 class Trial extends StatefulWidget {
   final Json job;
   final Future<void> Function(Json) submit;
-  const Trial(this.job, this.submit, {super.key});
+  final bool warm;
+  const Trial(this.job, this.submit, this.warm, {super.key});
   @override
   State<Trial> createState() => _TrialState();
 }
@@ -86,27 +108,42 @@ class _TrialState extends State<Trial> {
   final sent = <Json>[];
   final errors = <String>[];
   final adapter = Adapter();
-  bool styled = false;
+  double? init, styled, full;
   double? ready;
-  late final Widget map;
+  late Widget map;
 
   @override
   void initState() {
     super.initState();
     clock.start();
-    map = adapter.build(
-      widget.job,
-      () => styled = true,
-      () {
-        if (styled && clock.isRunning) frames.add(now);
-      },
-      () {
-        if (ready != null || !mounted) return;
-        ready = now;
-        run();
-      },
-    );
+    map = buildMap(false);
   }
+
+  Widget buildMap(bool assigned) => adapter.build(
+    widget.job,
+    assigned,
+    () {
+      if (init != null) styled ??= now;
+    },
+    (complete) {
+      if (styled == null || !clock.isRunning) return;
+      final at = now;
+      frames.add(at);
+      if (complete) full ??= at;
+    },
+    () {
+      if (ready != null || !mounted) return;
+      if (init == null) {
+        init = now;
+        clock.reset();
+        setState(() => map = buildMap(true));
+        return;
+      }
+      if (styled == null) return;
+      ready = now;
+      run();
+    },
+  );
 
   Future<void> run() async {
     await Future<void>.delayed(const Duration(milliseconds: 500));
@@ -115,7 +152,7 @@ class _TrialState extends State<Trial> {
     final List samples = widget.job['samples'];
     int index = 0;
     final pending = <Future<void>>[];
-    while (mounted) {
+    while (mounted && !widget.warm) {
       final elapsed = now - start;
       while (index < samples.length && samples[index]['at'] <= elapsed) {
         final i = index++;
@@ -147,6 +184,9 @@ class _TrialState extends State<Trial> {
     await widget.submit({
       'protocol': 1,
       'ready': ready,
+      'init': init,
+      'styled': styled,
+      if (full != null) 'full': full,
       'start': start,
       'end': now,
       'frames': frames,

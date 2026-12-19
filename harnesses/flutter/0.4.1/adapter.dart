@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:maplibre/maplibre.dart';
 
+import 'native.dart' if (dart.library.js_interop) 'web.dart';
+
 const sdk = 'flutter';
 
 class Adapter {
@@ -15,21 +17,27 @@ class Adapter {
 
   Widget build(
     Map job,
+    bool assigned,
     VoidCallback styled,
-    VoidCallback frame,
+    void Function(bool) frame,
     VoidCallback ready,
   ) => MapLibreMap(
     options: MapOptions(
-      style: MapStyle.url(job['style']),
+      style: assigned
+          ? MapStyle.url(job['style'])
+          : const MapStyle.json('{"version":8,"sources":{},"layers":[]}'),
       initCamera: camera(job['initial']),
     ),
     onMapCreated: (controller) => map = controller,
     onStyleLoaded: (controller) {
+      // The native controller reads layers asynchronously. Its placeholder
+      // callback can arrive after the scenario style was assigned.
+      if (controller.layers.isEmpty) return;
       style = controller;
       styled();
     },
     onLoadingFinished: (_) => ready(),
-    onRenderFrame: (_) => frame(),
+    onRenderFrame: (event) => frame(event.fullyRendered ?? webFull),
   );
 
   Future<void> apply(Map step) async {

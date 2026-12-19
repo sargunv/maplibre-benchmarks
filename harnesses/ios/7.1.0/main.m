@@ -17,7 +17,9 @@
   double _epoch, _ready, _start;
   NSUInteger _index;
   CADisplayLink *_clock;
-  BOOL _styled;
+  NSNumber *_styled, *_full;
+  double _initMs;
+  NSDictionary *_cold;
 }
 
 - (void)scene:(UIScene *)scene
@@ -77,13 +79,15 @@
   _job = job;
   _ready = -1;
   _start = 0;
-  _styled = NO;
+  _styled = nil;
+  _full = nil;
   _index = 0;
   _frames = [NSMutableArray array];
   _errors = [NSMutableArray array];
   _sent = [NSMutableArray array];
   CGRect rect =
     CGRectMake(0, 0, [job[@"width"] doubleValue], [job[@"height"] doubleValue]);
+  double created = CACurrentMediaTime();
   _map = [[MLNMapView alloc]
     initWithFrame:rect
         styleJSON:@"{\"version\":8,\"sources\":{},\"layers\":[]}"];
@@ -92,7 +96,8 @@
   [self move:job[@"initial"]];
   _map.delegate = self;
   _epoch = CACurrentMediaTime();
-  _map.styleURL = [NSURL URLWithString:job[@"style"]];
+  _initMs = (_epoch - created) * 1000;
+  _map.styleURL = [NSURL URLWithString:job[_cold ? @"warmStyle" : @"style"]];
   [self performSelector:@selector(timeout) withObject:nil afterDelay:60];
 }
 
@@ -104,11 +109,15 @@
 }
 
 - (void)mapView:(MLNMapView *)mapView didFinishLoadingStyle:(MLNStyle *)style {
-  _styled = YES;
+  if (mapView == _map && !_styled) _styled = @([self now]);
 }
 - (void)mapViewDidFinishRenderingFrame:(MLNMapView *)mapView
                          fullyRendered:(BOOL)fullyRendered {
-  if (_styled) [_frames addObject:@([self now])];
+  if (mapView == _map && _styled) {
+    NSNumber *at = @([self now]);
+    [_frames addObject:at];
+    if (fullyRendered && !_full) _full = at;
+  }
 }
 - (void)mapViewDidFailLoadingMap:(MLNMapView *)mapView
                        withError:(NSError *)error {
@@ -116,7 +125,7 @@
   [self performSelector:@selector(finish) withObject:nil afterDelay:0];
 }
 - (void)mapViewDidFinishLoadingMap:(MLNMapView *)mapView {
-  if (!_styled || _ready >= 0) return;
+  if (mapView != _map || !_styled || _ready >= 0) return;
   _ready = [self now];
   _clock = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick:)];
   [_clock addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
@@ -126,6 +135,10 @@
   double time = [self now];
   if (time < _ready + 500) return;
   if (!_start) _start = time;
+  if (_cold) {
+    [self finish];
+    return;
+  }
   double elapsed = time - _start;
   NSArray *samples = _job[@"samples"];
   while (_index < samples.count) {
@@ -176,7 +189,8 @@
                      self.window.windowScene.screen.scale,
                      (long)
                        self.window.windowScene.screen.maximumFramesPerSecond];
-  NSDictionary *trace = @{
+  NSMutableDictionary *trace = [@{
+    @"init" : @(_initMs),
     @"protocol" : @1,
     @"ready" : @(MAX(0, _ready)),
     @"start" : @(_start),
@@ -185,9 +199,24 @@
     @"sent" : _sent,
     @"errors" : _errors,
     @"environment" : environment
-  };
+  } mutableCopy];
+  trace[@"styled"] = _styled;
+  trace[@"full"] = _full;
   [_map removeFromSuperview];
   _map = nil;
+  if (!_cold && _job[@"warmStyle"] && !_errors.count) {
+    _cold = trace;
+    dispatch_async(dispatch_get_main_queue(), ^{
+      [self begin:self->_job];
+    });
+    return;
+  }
+  if (_cold) {
+    NSMutableDictionary *result = [_cold mutableCopy];
+    result[@"warm"] = trace;
+    trace = result;
+    _cold = nil;
+  }
   NSURL *url = [NSURL URLWithString:@"trace"
                       relativeToURL:[NSURL URLWithString:_job[@"style"]]];
   NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];

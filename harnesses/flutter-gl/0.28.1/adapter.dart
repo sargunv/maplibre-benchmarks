@@ -19,13 +19,16 @@ class Adapter {
 
   Widget build(
     Map job,
+    bool assigned,
     VoidCallback styled,
-    VoidCallback frame,
+    void Function(bool) frame,
     VoidCallback ready,
   ) {
-    bindEvents(frame, ready);
+    if (!assigned) bindEvents(frame, ready);
     return MapLibreMap(
-      styleString: job['style'],
+      styleString: assigned
+          ? job['style']
+          : '{"version":8,"sources":{},"layers":[]}',
       initialCameraPosition: camera(job['initial']),
       onMapCreated: (controller) => map = controller,
       onStyleLoadedCallback: styled,

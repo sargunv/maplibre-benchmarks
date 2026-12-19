@@ -11,6 +11,8 @@ import org.maplibre.nativeffi.*
 private class Events {
   @Volatile var epoch = Long.MAX_VALUE
   @Volatile var ready = -1.0
+  var styled: Double? = null
+  var full: Double? = null
   val frames = mutableListOf<Double>()
   val errors = mutableListOf<String>()
 
@@ -21,8 +23,17 @@ private class Events {
     if (epoch == Long.MAX_VALUE) return
     for (event in batch) {
       when (event.type) {
-        RuntimeEventType.MAP_STYLE_LOADED -> frames.clear()
-        RuntimeEventType.MAP_RENDER_FRAME_FINISHED -> frames.add(now())
+        RuntimeEventType.MAP_STYLE_LOADED -> styled = now()
+        RuntimeEventType.MAP_RENDER_FRAME_FINISHED ->
+          if (styled != null) {
+            val at = now()
+            frames.add(at)
+            if (
+              full == null &&
+                (event.payload as? RuntimeEventPayload.RenderFrame)?.value?.mode == RenderMode.FULL
+            )
+              full = at
+          }
         RuntimeEventType.MAP_LOADING_FINISHED -> if (ready < 0) ready = now()
         RuntimeEventType.MAP_LOADING_FAILED,
         RuntimeEventType.MAP_RENDER_ERROR -> errors.add(event.message)
@@ -34,9 +45,16 @@ private class Events {
 fun main(args: Array<String>) = runBlocking {
   val job = JSONObject(URI(args.single()).toURL().readText())
   require(job.getInt("protocol") == 1)
+  val cold = runMap(job, false)
+  if (job.has("warmStyle")) cold.put("warm", runMap(job, true))
+  println(cold)
+}
+
+private suspend fun runMap(job: JSONObject, warm: Boolean): JSONObject {
   val events = Events()
   val width = job.getInt("width").toUInt()
   val height = job.getInt("height").toUInt()
+  val created = System.nanoTime()
   val runtime = RuntimeHandle.create()
   runtime.setEventHandler(RuntimeEventHandler(events::observe)).await()
   val map =
@@ -89,7 +107,7 @@ fun main(args: Array<String>) = runBlocking {
     }
   }
   events.epoch = System.nanoTime()
-  map.discarding.setStyle(JsonDocument.Url(job.getString("style")))
+  map.discarding.setStyle(JsonDocument.Url(job.getString(if (warm) "warmStyle" else "style")))
   while (events.ready < 0) {
     check(events.now() < 60000) { "Loading timed out" }
     synchronized(events) { check(events.errors.isEmpty()) { events.errors.joinToString() } }
@@ -97,46 +115,51 @@ fun main(args: Array<String>) = runBlocking {
   }
   pump(events.ready + 500)
   val start = events.now()
-  for (i in 0 until samples.length()) {
-    val s = samples.getJSONObject(i)
-    pump(start + s.getDouble("at"))
-    val time = events.now()
-    val next = samples.optJSONObject(i + 1)
-    if (
-      next != null &&
-        next.getInt("action") == s.getInt("action") &&
-        time >= start + next.getDouble("at")
-    )
-      continue
-    sent.put(JSONObject().put("index", i).put("time", time))
-    when {
-      s.has("camera") -> move(s.getJSONObject("camera"))
-      s.has("opacity") ->
-        map.discarding.setStyleLayerProperty(
-          "observations",
-          "circle-opacity",
-          s.getDouble("opacity").toString(),
-        )
-      else ->
-        map.discarding.setGeoJsonSourceData("observations", JsonDocument.Text(s.getString("data")))
+  if (!warm)
+    for (i in 0 until samples.length()) {
+      val s = samples.getJSONObject(i)
+      pump(start + s.getDouble("at"))
+      val time = events.now()
+      val next = samples.optJSONObject(i + 1)
+      if (
+        next != null &&
+          next.getInt("action") == s.getInt("action") &&
+          time >= start + next.getDouble("at")
+      )
+        continue
+      sent.put(JSONObject().put("index", i).put("time", time))
+      when {
+        s.has("camera") -> move(s.getJSONObject("camera"))
+        s.has("opacity") ->
+          map.discarding.setStyleLayerProperty(
+            "observations",
+            "circle-opacity",
+            s.getDouble("opacity").toString(),
+          )
+        else ->
+          map.discarding.setGeoJsonSourceData(
+            "observations",
+            JsonDocument.Text(s.getString("data")),
+          )
+      }
     }
-  }
-  pump(start + job.getDouble("duration") + 1000)
+  if (!warm) pump(start + job.getDouble("duration") + 1000)
   val end = events.now()
   map.release().await()
   runtime.release().await()
-  println(
-    JSONObject()
-      .put("protocol", 1)
-      .put("frames", events.frames.filter { it <= end })
-      .put("errors", events.errors)
-      .put("start", start)
-      .put("end", end)
-      .put("sent", sent)
-      .put("ready", events.ready)
-      .put(
-        "environment",
-        "JVM ${System.getProperty("java.version")} ${System.getProperty("os.name")} ${System.getProperty("os.arch")}",
-      ),
-  )
+  return JSONObject()
+    .put("init", (events.epoch - created) / 1e6)
+    .put("styled", events.styled)
+    .put("full", events.full)
+    .put("protocol", 1)
+    .put("frames", events.frames.filter { it <= end })
+    .put("errors", events.errors)
+    .put("start", start)
+    .put("end", end)
+    .put("sent", sent)
+    .put("ready", events.ready)
+    .put(
+      "environment",
+      "JVM ${System.getProperty("java.version")} ${System.getProperty("os.name")} ${System.getProperty("os.arch")}",
+    )
 }

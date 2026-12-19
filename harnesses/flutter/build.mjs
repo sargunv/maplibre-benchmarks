@@ -77,7 +77,7 @@ if (classic && mobile) {
     io.flutter.plugin.common.MethodChannel events =
         new io.flutter.plugin.common.MethodChannel(messenger, "mapbench/events");
     mapView.addOnDidFinishRenderingFrameListener((MapView.OnDidFinishRenderingFrameListener)
-        (fully, encoding, rendering) -> events.invokeMethod("frame", null));
+        (fully, encoding, rendering) -> events.invokeMethod("frame", fully));
     mapView.addOnDidFinishLoadingMapListener(() -> events.invokeMethod("ready", null));`,
   );
   patch(
@@ -87,7 +87,7 @@ if (classic && mobile) {
         FlutterMethodChannel(name: "mapbench/events", binaryMessenger: binaryMessenger)
 
     func mapViewDidFinishRenderingFrame(_ mapView: MLNMapView, fullyRendered: Bool) {
-        benchEvents.invokeMethod("frame", arguments: nil)
+        benchEvents.invokeMethod("frame", arguments: fullyRendered)
     }
 
     func mapViewDidFinishLoadingMap(_ mapView: MLNMapView) {

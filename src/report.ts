@@ -39,8 +39,17 @@ export function markdown(
           "",
         ]
       : []),
-    "| Scenario | Round | SDK | Engine | Surface | First frame | Load | Tiles served / cancelled / pending | Tile serve p95 |",
+    "| Scenario | Round | SDK | Engine | Surface | First frame | SDK ready | Tiles served / cancelled / pending | Tile serve p95 |",
     "|---|---:|---|---|---|---:|---:|---:|---:|",
+  ];
+  const startup = [
+    "",
+    "## Map startup",
+    "",
+    "Init runs from map creation to style assignment. Style, first frame, full frame and SDK ready are separate timestamps from style assignment. Total to full includes init. A dash means the event was unavailable before the actions. The second map only measures startup.",
+    "",
+    "| Scenario | Round | Harness | Map | Init | Style | First frame | Full frame | SDK ready | Total to full |",
+    "|---|---:|---|---|---:|---:|---:|---:|---:|---:|",
   ];
   const actions = [
     "",
@@ -67,6 +76,15 @@ export function markdown(
     lines.push(
       `${id} ${h.version} | ${h.engine} ${h.engineVersion.slice(0, 16)} | ${h.surface} | ${ms(r.summary.firstFrameMs)} | ${ms(r.summary.readyMs)} | ${r.tiles.count} / ${r.tiles.cancelled} / ${r.tiles.pending} | ${ms(r.tiles.serveP95Ms)} |`,
     );
+    for (const [label, s] of [
+      ["First", r.summary],
+      ["Second", r.summary.warm],
+    ] as const) {
+      if (s)
+        startup.push(
+          `${id} | ${label} | ${ms(s.initMs)} | ${ms(s.styleMs)} | ${ms(s.firstFrameMs)} | ${ms(s.fullFrameMs)} | ${ms(s.readyMs)} | ${ms(s.createToFullMs)} |`,
+        );
+    }
     for (const [i, a] of r.summary.actions.entries()) {
       const c = a.cadence;
       actions.push(
@@ -76,6 +94,7 @@ export function markdown(
   }
   return [
     ...lines,
+    ...startup,
     ...actions,
     ...(retries.length ? ["", "## Capture retries", "", ...retries] : []),
     "",

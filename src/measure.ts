@@ -1,7 +1,9 @@
-import type { Trace, Job, Scenario } from "./protocol.ts";
+import type { Pass, Trace, Job, Scenario } from "./protocol.ts";
 
 export type RequestTiming = {
   path: string;
+  at?: number;
+  warm?: boolean;
   outcome: "pending" | "cancelled" | "served";
   bytes: number;
   ms: number | null;
@@ -32,13 +34,56 @@ export function p95(values: number[]) {
   );
 }
 
-export function metrics(input: Scenario, job: Job, t: Trace) {
-  if (t.errors.length) throw Error(t.errors.join("\n"));
+function startup(pass: Pass) {
+  const first = pass.frames[0];
+  if (pass.errors.length) throw Error(pass.errors.join("\n"));
   if (
-    t.start < t.ready ||
+    first === undefined ||
+    pass.ready > pass.start ||
+    pass.end < pass.start ||
+    pass.frames.some((f, i) => f > pass.end || f < (pass.frames[i - 1] ?? 0)) ||
+    (pass.styled !== undefined && pass.styled > first) ||
+    (pass.full !== undefined && !pass.frames.includes(pass.full))
+  )
+    throw Error("Invalid startup trace");
+  return {
+    initMs: pass.init ?? null,
+    styleMs: pass.styled ?? null,
+    firstFrameMs: first,
+    fullFrameMs:
+      pass.full !== undefined && pass.full <= pass.start ? pass.full : null,
+    readyMs: pass.ready,
+    createToFullMs:
+      pass.init !== undefined &&
+      pass.full !== undefined &&
+      pass.full <= pass.start
+        ? pass.init + pass.full
+        : null,
+    createToReadyMs: pass.init === undefined ? null : pass.init + pass.ready,
+  };
+}
+
+export function metrics(input: Scenario, job: Job, t: Trace) {
+  if (job.warmStyle && !t.warm) throw Error("Missing second map");
+  if (
+    t.warm &&
+    (!job.warmStyle ||
+      t.warm.sent.length ||
+      t.environment !== t.warm.environment)
+  )
+    throw Error("Unexpected second map workload or environment");
+  const cold = startup(t);
+  const warm = t.warm && startup(t.warm);
+  if (
+    job.warmStyle &&
+    (cold.initMs === null ||
+      cold.styleMs === null ||
+      warm?.initMs == null ||
+      warm.styleMs === null)
+  )
+    throw Error("Missing startup milestones");
+  if (
     t.end < t.start + job.duration - 2 ||
-    !t.frames.length ||
-    t.frames.some((v, i) => v < 0 || v > t.end || v < (t.frames[i - 1] ?? 0)) ||
     t.sent.some(
       ({ index, time }, i) =>
         !job.samples[index] ||
@@ -89,5 +134,5 @@ export function metrics(input: Scenario, job: Job, t: Trace) {
         : null,
     };
   });
-  return { firstFrameMs: t.frames[0], readyMs: t.ready, actions };
+  return { ...cold, warm, actions };
 }

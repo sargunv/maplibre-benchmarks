@@ -3,7 +3,7 @@
 
 static mln_runtime runtime;
 static mln_map map;
-extern void record_event(uint32_t type);
+extern void record_event(uint32_t type, bool full);
 extern void complete_command(int32_t status);
 extern void await_command();
 
@@ -27,7 +27,11 @@ static void events(void* context, const mln_event_batch_view* batch) {
   for (size_t i = 0; i < batch->event_count; i++) {
     const mln_runtime_event* event =
       MLN_STRIDED_AT(mln_runtime_event, batch->events, batch->event_size, i);
-    record_event(event->type);
+    record_event(
+      event->type,
+      (event->payload_type == MLN_RUNTIME_EVENT_PAYLOAD_RENDER_FRAME &&
+       event->payload.render_frame.mode == MLN_RENDER_MODE_FULL) != 0
+    );
   }
 }
 
@@ -127,6 +131,8 @@ void bench_frame() {
 void bench_close() {
   check(mln_map_release(map, &done, nullptr));
   await_command();
+  map = MLN_HANDLE_NULL;
   check(mln_runtime_release(runtime, &done, nullptr));
   await_command();
+  runtime = MLN_HANDLE_NULL;
 }

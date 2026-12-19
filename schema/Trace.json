@@ -3,6 +3,18 @@
     "$id": "Trace.json",
     "type": "object",
     "properties": {
+        "init": {
+            "type": "number",
+            "minimum": 0
+        },
+        "styled": {
+            "type": "number",
+            "minimum": 0
+        },
+        "full": {
+            "type": "number",
+            "minimum": 0
+        },
         "protocol": {
             "type": "number",
             "const": 1
@@ -26,13 +38,6 @@
             },
             "minItems": 1
         },
-        "sent": {
-            "type": "array",
-            "items": {
-                "$ref": "#/$defs/Dispatch"
-            },
-            "minItems": 1
-        },
         "errors": {
             "type": "array",
             "items": {
@@ -41,6 +46,16 @@
         },
         "environment": {
             "type": "string"
+        },
+        "sent": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/Dispatch"
+            },
+            "minItems": 1
+        },
+        "warm": {
+            "$ref": "#/$defs/Pass"
         }
     },
     "required": [
@@ -49,9 +64,9 @@
         "start",
         "end",
         "frames",
-        "sent",
         "errors",
-        "environment"
+        "environment",
+        "sent"
     ],
     "unevaluatedProperties": {
         "not": {}
@@ -72,6 +87,74 @@
             "required": [
                 "index",
                 "time"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        },
+        "Pass": {
+            "type": "object",
+            "properties": {
+                "init": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "styled": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "full": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "protocol": {
+                    "type": "number",
+                    "const": 1
+                },
+                "ready": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "start": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "end": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "frames": {
+                    "type": "array",
+                    "items": {
+                        "type": "number"
+                    },
+                    "minItems": 1
+                },
+                "sent": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Dispatch"
+                    }
+                },
+                "errors": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "environment": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "protocol",
+                "ready",
+                "start",
+                "end",
+                "frames",
+                "sent",
+                "errors",
+                "environment"
             ],
             "unevaluatedProperties": {
                 "not": {}

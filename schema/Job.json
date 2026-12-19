@@ -11,6 +11,10 @@
             "type": "string",
             "format": "uri"
         },
+        "warmStyle": {
+            "type": "string",
+            "format": "uri"
+        },
         "width": {
             "type": "integer",
             "minimum": -2147483648,

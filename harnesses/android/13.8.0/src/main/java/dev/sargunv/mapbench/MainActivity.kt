@@ -87,8 +87,9 @@ class MainActivity : Activity() {
         .build()
   }
 
-  private fun runTrial(job: JSONObject) {
+  private fun runTrial(job: JSONObject, cold: JSONObject? = null) {
     require(job.getInt("protocol") == 1)
+    val created = SystemClock.elapsedRealtimeNanos()
     val view = MapView(this)
     val density = resources.displayMetrics.density
     current = view
@@ -104,7 +105,7 @@ class MainActivity : Activity() {
     view.onCreate(null)
     view.onStart()
     view.onResume()
-    val style = job.getString("style")
+    val style = job.getString(if (cold == null) "style" else "warmStyle")
     val samples = job.getJSONArray("samples")
     val sent = JSONArray()
     val frames = JSONArray()
@@ -113,13 +114,17 @@ class MainActivity : Activity() {
     fun now() = (SystemClock.elapsedRealtimeNanos() - epoch) / 1e6
     var ready = -1.0
     var start = 0.0
-    var styled = false
+    var styled: Double? = null
+    var full: Double? = null
     var next = 0
     fun finish() {
       if (current !== view) return
       val body =
         JSONObject()
           .put("protocol", 1)
+          .put("init", (epoch - created) / 1e6)
+          .put("styled", styled)
+          .put("full", full)
           .put("start", start)
           .put("ready", ready.coerceAtLeast(0.0))
           .put("end", now())
@@ -130,14 +135,20 @@ class MainActivity : Activity() {
             "environment",
             "Android ${Build.VERSION.RELEASE} ${Build.MODEL} ${density}x ${view.display?.refreshRate} Hz",
           )
-          .toString()
       current = null
       view.onPause()
       view.onStop()
       root.removeView(view)
       view.onDestroy()
+      if (cold == null && job.has("warmStyle") && errors.length() == 0) {
+        root.post { runTrial(job, body) }
+        return
+      }
+      val result = cold?.put("warm", body) ?: body
       network.execute {
-        runCatching { request(style.substringBeforeLast('/') + "/trace", body) }
+        runCatching {
+          request(job.getString("style").substringBeforeLast('/') + "/trace", result.toString())
+        }
           .onFailure { android.util.Log.e("MapBench", "Submission failed", it) }
         runOnUiThread { poll() }
       }
@@ -147,6 +158,7 @@ class MainActivity : Activity() {
       move(map, job.getJSONObject("initial"))
       fun tick() {
         if (current !== view) return
+        if (cold != null) return finish()
         val elapsed = now() - start
         while (next < samples.length()) {
           val s = samples.getJSONObject(next)
@@ -174,15 +186,21 @@ class MainActivity : Activity() {
         else view.postOnAnimation { tick() }
       }
       view.addOnDidFinishRenderingFrameListener(
-        MapView.OnDidFinishRenderingFrameListener { _, _, _ -> if (styled) frames.put(now()) },
+        MapView.OnDidFinishRenderingFrameListener { fully, _, _ ->
+          if (styled != null) {
+            val at = now()
+            frames.put(at)
+            if (fully && full == null) full = at
+          }
+        },
       )
-      view.addOnDidFinishLoadingStyleListener { styled = true }
+      view.addOnDidFinishLoadingStyleListener { if (styled == null) styled = now() }
       view.addOnDidFailLoadingMapListener {
         errors.put(it)
         view.post { finish() }
       }
       view.addOnDidFinishLoadingMapListener {
-        if (ready < 0 && styled) {
+        if (ready < 0 && styled != null) {
           ready = now()
           view.postDelayed(
             {

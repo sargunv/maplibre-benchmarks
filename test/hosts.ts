@@ -67,8 +67,14 @@ for (const { path, spec } of apps) {
         }
       });
     } else if (req.url === "/job")
-      res.end(JSON.stringify({ ...plan, style: origin + "/style.json" }));
-    else if (req.url === "/style.json")
+      res.end(
+        JSON.stringify({
+          ...plan,
+          style: origin + "/style.json",
+          warmStyle: origin + "/warm/style.json",
+        }),
+      );
+    else if (req.url === "/style.json" || req.url === "/warm/style.json")
       res
         .writeHead(200, { "Content-Type": "application/json" })
         .end(JSON.stringify(style));
@@ -111,7 +117,14 @@ for (const { path, spec } of apps) {
   );
   try {
     const t = await result.promise;
-    assert.deepEqual(t.errors, []);
+    assert.ok(t.warm);
+    for (const pass of [t, t.warm]) {
+      assert.deepEqual(pass.errors, []);
+      assert.ok(pass.init !== undefined && pass.init >= 0);
+      assert.ok(pass.styled !== undefined && pass.styled <= pass.frames[0]!);
+      assert.ok(pass.full !== undefined && pass.frames.includes(pass.full));
+    }
+    assert.deepEqual(t.warm.sent, []);
     assert.equal(t.sent.at(-1)?.index, plan.samples.length - 1);
     assert.ok(t.frames.some((ms) => ms >= t.start));
     if (spec.webTarget && id.startsWith("flutter"))

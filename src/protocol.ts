@@ -31,13 +31,18 @@ export type Sample = {
 export type Job = {
   protocol: 1;
   style: string;
+  warmStyle?: string;
   width: number;
   height: number;
   initial: Camera;
   duration: number;
   samples: Sample[];
 };
-export type Trace = {
+export type Trace = Pass & { warm?: Pass };
+export type Pass = {
+  init?: number;
+  styled?: number;
+  full?: number;
   protocol: 1;
   ready: number;
   start: number;

@@ -10,7 +10,9 @@ external set frameCallback(JSFunction? value);
 @JS('benchReady')
 external set readyCallback(JSFunction? value);
 
-void bindEvents(void Function() frame, void Function() ready) {
+@JS('benchFull')
+external bool get webFull;
+void bindEvents(void Function(bool) frame, void Function() ready) {
   frameCallback = frame.toJS;
   readyCallback = ready.toJS;
 }

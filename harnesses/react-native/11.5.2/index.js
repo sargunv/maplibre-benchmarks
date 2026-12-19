@@ -16,14 +16,17 @@ const view = ({ lon, lat, zoom, pitch, bearing }) => ({
   bearing,
 });
 
-function Trial({ job, finish }) {
+const blank = { version: 8, sources: {}, layers: [] };
+function Trial({ job, finish, warm }) {
+  const [style, setStyle] = useState(blank);
   const camera = useRef(null);
   const [data, setData] = useState(
     '{"type":"FeatureCollection","features":[]}',
   );
   const [opacity, setOpacity] = useState(1);
   const [run] = useState(() => {
-    const zero = performance.now();
+    const created = performance.now();
+    let zero;
     const now = () => performance.now() - zero;
     let styled = false,
       index = 0,
@@ -64,16 +67,31 @@ function Trial({ job, finish }) {
     let timer;
     return {
       style: () => {
+        if (zero === undefined) return;
         styled = true;
+        trace.styled ??= now();
       },
-      frame: () => {
-        if (styled && trace.end === undefined) trace.frames.push(now());
+      frame: (full) => {
+        if (styled && trace.end === undefined) {
+          const at = now();
+          trace.frames.push(at);
+          if (full) trace.full ??= at;
+        }
       },
       ready: () => {
-        if (trace.ready !== null) return;
+        if (zero === undefined) {
+          zero = performance.now();
+          trace.init = zero - created;
+          setStyle(warm ? job.warmStyle : job.style);
+          return;
+        }
+        if (!styled || trace.ready !== null) return;
         trace.ready = now();
         timer = setTimeout(() => {
-          scheduled = requestAnimationFrame(tick);
+          if (warm) {
+            trace.start = trace.end = now();
+            finish(trace);
+          } else scheduled = requestAnimationFrame(tick);
         }, 500);
       },
       error: () => trace.errors.push("Map load failed"),
@@ -87,34 +105,36 @@ function Trial({ job, finish }) {
   return (
     <Map
       style={{ width: job.width, height: job.height, flex: 0 }}
-      mapStyle={job.style}
+      mapStyle={style}
       onDidFinishLoadingStyle={run.style}
       onDidFinishLoadingMap={run.ready}
-      onDidFinishRenderingFrame={run.frame}
-      onDidFinishRenderingFrameFully={run.frame}
+      onDidFinishRenderingFrame={() => run.frame(false)}
+      onDidFinishRenderingFrameFully={() => run.frame(true)}
       onDidFailLoadingMap={run.error}
     >
       <Camera ref={camera} initialViewState={view(job.initial)} />
-      {job.samples.some(
-        (s) => s.data !== undefined || s.opacity !== undefined,
-      ) && (
-        <GeoJSONSource id="observations" data={data}>
-          <Layer
-            type="circle"
-            id="observations"
-            paint={{
-              "circle-radius": 4,
-              "circle-color": "#e64a19",
-              "circle-opacity": opacity,
-            }}
-          />
-        </GeoJSONSource>
-      )}
+      {style !== blank &&
+        job.samples.some(
+          (s) => s.data !== undefined || s.opacity !== undefined,
+        ) && (
+          <GeoJSONSource id="observations" data={data}>
+            <Layer
+              type="circle"
+              id="observations"
+              paint={{
+                "circle-radius": 4,
+                "circle-color": "#e64a19",
+                "circle-opacity": opacity,
+              }}
+            />
+          </GeoJSONSource>
+        )}
     </Map>
   );
 }
 
 function App() {
+  const [cold, setCold] = useState(null);
   const [job, setJob] = useState(null);
   useEffect(() => {
     if (job) return;
@@ -140,18 +160,30 @@ function App() {
     };
   }, [job]);
   async function finish(trace) {
+    if (job.warmStyle && !cold) {
+      setCold(trace);
+      return;
+    }
     try {
       await fetch(job.style.replace(/style\.json$/, "trace"), {
         method: "POST",
-        body: JSON.stringify(trace),
+        body: JSON.stringify(cold ? { ...cold, warm: trace } : trace),
       });
     } finally {
       setJob(null);
+      setCold(null);
     }
   }
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-      {job && <Trial key={job.style} job={job} finish={finish} />}
+      {job && (
+        <Trial
+          key={cold ? job.warmStyle : job.style}
+          warm={!!cold}
+          job={job}
+          finish={finish}
+        />
+      )}
     </View>
   );
 }
