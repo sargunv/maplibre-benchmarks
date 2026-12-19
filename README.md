@@ -16,18 +16,39 @@ mise trust
 mise install
 mise run bench -- --list
 mise run browser
-mise run bench -- --scenario paris --harness 'gl-js,ffi-node'
+mise run bench -- --scenario navigation --harness 'gl-js,ffi-node'
 ```
 
-In PowerShell, quote comma-separated arguments. The default runs Paris on GL JS.
-The browser task installs Playwright's Chromium. Set `HEADED=1` to see the map.
+In PowerShell, quote comma-separated arguments. The default runs navigation on
+GL JS. The browser task installs Playwright's Chromium. Set `HEADED=1` to see
+the map.
 
-Use `--warm` to time a second map in the same process after each scenario. The
-second map receives fresh local URLs for the same captured resources. It only
-runs the startup portion. Rebuild previously installed apps to use it.
+Choose a map lifecycle and a network profile independently. Rebuild existing
+companions before running the new workloads.
+
+| Mode                    | Work measured                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| `--mode cold` (default) | First map in the launched process, including the action sequence                            |
+| `--mode warm`           | Cold pass, then recreate the map in the same process with fresh URLs and repeat all actions |
+| `--mode cached`         | Same pair, with simulated cache hits for resources served during the first pass             |
+
+`--warm` is an alias for `--mode warm`. Cached responses still travel over
+localhost and go through the SDK decoder. Only the artificial delay and transfer
+budget are skipped. Use a shaped profile to see the effect. The suite does not
+measure native disk-cache performance.
+
+| `--network`       | Delay per response | Shared downlink |
+| ----------------- | -----------------: | --------------: |
+| `local` (default) |               0 ms |        Uncapped |
+| `wifi`            |              12 ms |         50 Mbps |
+| `cellular`        |              55 ms |         10 Mbps |
+| `constrained`     |             140 ms |          2 Mbps |
+
+These are controlled test settings. `--delay` and `--mbps` override either
+value.
 
 ```sh
-mise run bench -- --warm --scenario all --harness 'gl-js,ffi-node'
+mise run bench -- --mode cached --network cellular --scenario 'navigation,weather' --harness 'gl-js,ffi-node'
 ```
 
 Build the direct mln-rs driver and Kotlin/JVM app once. This example runs three
@@ -48,17 +69,40 @@ it can. Run on a quiet machine with fixed power and display settings.
 
 ## Scenarios
 
-| Workload                                  | Map and input                                           | Actions                                                                       |
-| ----------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| [Paris](scenarios/paris.json)             | OpenFreeMap Liberty, Eiffel Tower to Île de la Cité     | Pan, zoom out and back in during flight, jump to the Louvre                   |
-| [Tokyo](scenarios/tokyo.json)             | OpenFreeMap Bright, central Tokyo                       | Rotate, zoom and pitch while moving through dense labels                      |
-| [Earthquakes](scenarios/earthquakes.json) | OpenFreeMap Positron, California, live USGS weekly feed | Reveal earthquake locations in batches, fade the circle layer out and back in |
+`--scenario all` runs the application suite. The
+[design notes](docs/scenarios.md) explain the visual choices, data sources and
+capability requirements. Run `mise run bench -- --scenario all --proof` to build
+a local GL JS gallery in `results/<timestamp>/index.html`. This separate run
+takes one screenshot per action and excludes performance rows.
+
+| Scenario                                    | Application and workload                                                                |
+| ------------------------------------------- | --------------------------------------------------------------------------------------- |
+| [navigation](scenarios/navigation.json)     | Follow a recorded drive in Kraków with a heading puck and route progress, then fly out  |
+| [transit](scenarios/transit.json)           | Interpolate live Boston vehicle positions and zoom in to route labels                   |
+| [weather](scenarios/weather.json)           | Play ten Oklahoma radar scans, zoom into the storm and replay                           |
+| [property](scenarios/property.json)         | Filter clustered Paris sales, move into a neighbourhood and select an apartment         |
+| [choropleth](scenarios/choropleth.json)     | Update population growth for all 254 Texas counties via feature state                   |
+| [skyline](scenarios/skyline.json)           | Orbit Midtown Manhattan with height-tinted building extrusions                          |
+| [architecture](scenarios/architecture.json) | Repeat that orbit with wall occlusion, ambient light and distance-filtered labels       |
+| [outdoor](scenarios/outdoor.json)           | Inspect a recorded hike with DEM-derived contours and kilometre markers                 |
+| [terrain](scenarios/terrain.json)           | Orbit the Matterhorn in 3D with aerial imagery, hillshade and colour relief             |
+| [globe](scenarios/globe.json)               | Approach Lisbon from the Atlantic through the globe projection transition               |
+| [dashboard](scenarios/dashboard.json)       | Hold four harbour maps open, then move all four cameras simultaneously                  |
+| [feed](scenarios/feed.json)                 | Scroll through seven coastal city maps, mounting and retiring each card                 |
+| [themes](scenarios/themes.json)             | Switch between street, night and aerial styles in Lausanne without resetting the camera |
+
+Every versioned manifest declares capabilities. `--list` prints each harness and
+each scenario's requirements. Missing capabilities produce explicit skips before
+capture. Preparation and execution failures are invalid trials and set a failing
+exit code. The other scenarios continue. If Boston's live feed is stationary,
+rerun transit during service hours. The original `paris`, `tokyo` and
+`earthquakes` demos remain available by name under [legacy](scenarios/legacy).
 
 ## Harnesses
 
 | ID                                            | SDK                              | Underlying engine                 | Target                                |
 | --------------------------------------------- | -------------------------------- | --------------------------------- | ------------------------------------- |
-| gl-js                                         | maplibre-gl 6.22.0               | GL JS                             | Chromium WebGL view                   |
+| gl-js                                         | maplibre-gl 6.23.0               | GL JS                             | Chromium WebGL view                   |
 | android                                       | Android 13.8.0                   | MapLibre Native                   | Android MapView                       |
 | ios                                           | iOS 7.1.0                        | MapLibre Native                   | iOS MLNMapView                        |
 | compose-android, compose-ios                  | MapLibre Compose 0.22.0          | mln-rs at 7c072e8c                | Android, iOS                          |
@@ -68,9 +112,9 @@ it can. Run on a quiet machine with fixed power and display settings.
 | react-native-android, react-native-ios        | MapLibre React Native 11.5.2     | Native Android 13.6.1, iOS 6.31.0 | Android, iOS                          |
 | flutter-android, flutter-ios                  | Flutter maplibre 0.4.1           | Native at 8e144d0e                | Android, iOS                          |
 | flutter-windows, flutter-macos, flutter-linux | Flutter maplibre 0.4.1           | Native at 8e144d0e                | Windows, macOS, Linux                 |
-| flutter-web, flutter-web-wasm                 | Flutter maplibre 0.4.1           | GL JS 6.22.0                      | Dart JS and Wasm in Chromium          |
+| flutter-web, flutter-web-wasm                 | Flutter maplibre 0.4.1           | GL JS 6.23.0                      | Dart JS and Wasm in Chromium          |
 | flutter-gl-android, flutter-gl-ios            | Flutter maplibre_gl 0.28.1       | Native Android 13.7.1, iOS 7.0.0  | Android, iOS                          |
-| flutter-gl-web, flutter-gl-web-wasm           | Flutter maplibre_gl 0.28.1       | GL JS 6.22.0                      | Dart JS and Wasm in Chromium          |
+| flutter-gl-web, flutter-gl-web-wasm           | Flutter maplibre_gl 0.28.1       | GL JS 6.23.0                      | Dart JS and Wasm in Chromium          |
 | ffi-node                                      | Native FFI TypeScript 0.202612.5 | mln-rs at 7c072e8c                | Offscreen GPU                         |
 | ffi-python                                    | Native FFI Python 0.202612.5     | mln-rs at 7c072e8c                | Offscreen GPU                         |
 | ffi-kotlin                                    | Native FFI Kotlin/JVM 0.202612.5 | mln-rs at 7c072e8c                | Offscreen GPU                         |
@@ -193,7 +237,7 @@ leave the selected app open in the foreground to poll for jobs.
   authentication.
 
 ```sh
-mise run bench -- --scenario tokyo --harness 'android,ios'
+mise run bench -- --scenario navigation --harness 'android,ios'
 ```
 
 ## Reading results
@@ -232,8 +276,9 @@ mobile wrapper variants too. Live map downloads stay out of CI.
 The benchmark code is [BSD-2-Clause](LICENSE). Public basemaps are provided by
 [OpenFreeMap](https://openfreemap.org/), using
 [OpenMapTiles](https://openmaptiles.org/) and
-[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
-Earthquake data comes from the
+[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). See the
+[scenario credits](docs/scenarios.md) for imagery, terrain, transport, property
+and population data. Legacy earthquake data comes from the
 [USGS Earthquake Hazards Program](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php).
 Provider terms and attribution requirements apply to map data and imagery. Keep
 captures small. A run keeps downloaded data in memory and discards it after the

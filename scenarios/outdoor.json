@@ -1,0 +1,40 @@
+{
+  "protocol": 1,
+  "title": "Columbia Gorge · Trail guide",
+  "style": "https://tiles.openfreemap.org/styles/bright",
+  "scene": {
+    "kind": "outdoor",
+    "url": "https://maplibre.org/maplibre-gl-js/docs/assets/hike.geojson"
+  },
+  "initial": {
+    "lon": -122.0123,
+    "lat": 45.6454,
+    "zoom": 13.0,
+    "bearing": 0,
+    "pitch": 0
+  },
+  "actions": [
+    {
+      "op": "pan",
+      "duration": 3300,
+      "to": {
+        "lon": -122.011,
+        "lat": 45.6503,
+        "zoom": 14.5,
+        "bearing": 18,
+        "pitch": 39
+      }
+    },
+    {
+      "op": "pan",
+      "duration": 2900,
+      "to": {
+        "lon": -122.011,
+        "lat": 45.656,
+        "zoom": 15.2,
+        "bearing": -13,
+        "pitch": 45
+      }
+    }
+  ]
+}

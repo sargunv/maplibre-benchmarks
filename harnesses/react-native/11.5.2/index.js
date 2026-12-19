@@ -23,6 +23,7 @@ function Trial({ job, finish, warm }) {
   const [data, setData] = useState(
     '{"type":"FeatureCollection","features":[]}',
   );
+  const [overlay] = useState(() => job.overlay && JSON.parse(job.overlay));
   const [opacity, setOpacity] = useState(1);
   const [run] = useState(() => {
     const created = performance.now();
@@ -56,8 +57,8 @@ function Trial({ job, finish, warm }) {
         if (following?.action === s.action && following.at <= elapsed) continue;
         trace.sent.push({ index: i, time: now() });
         if (s.camera) camera.current.jumpTo(view(s.camera));
-        else if (s.data !== undefined) setData(s.data);
-        else setOpacity(s.opacity);
+        if (s.data !== undefined) setData(s.data);
+        if (s.opacity !== undefined) setOpacity(s.opacity);
       }
       if (elapsed >= job.duration + 1000) {
         trace.end = now();
@@ -88,7 +89,7 @@ function Trial({ job, finish, warm }) {
         if (!styled || trace.ready !== null) return;
         trace.ready = now();
         timer = setTimeout(() => {
-          if (warm) {
+          if (warm && !job.repeatActions) {
             trace.start = trace.end = now();
             finish(trace);
           } else scheduled = requestAnimationFrame(tick);
@@ -117,16 +118,22 @@ function Trial({ job, finish, warm }) {
         job.samples.some(
           (s) => s.data !== undefined || s.opacity !== undefined,
         ) && (
-          <GeoJSONSource id="observations" data={data}>
-            <Layer
-              type="circle"
-              id="observations"
-              paint={{
-                "circle-radius": 4,
-                "circle-color": "#e64a19",
-                "circle-opacity": opacity,
-              }}
-            />
+          <GeoJSONSource id="observations" data={data} {...overlay?.options}>
+            {overlay ? (
+              overlay.layers.map(({ source: _source, ...layer }) => (
+                <Layer key={layer.id} {...layer} />
+              ))
+            ) : (
+              <Layer
+                type="circle"
+                id="observations"
+                paint={{
+                  "circle-radius": 4,
+                  "circle-color": "#e64a19",
+                  "circle-opacity": opacity,
+                }}
+              />
+            )}
           </GeoJSONSource>
         )}
     </Map>

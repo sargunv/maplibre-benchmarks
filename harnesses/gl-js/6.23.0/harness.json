@@ -1,0 +1,27 @@
+{
+  "id": "gl-js",
+  "engine": "maplibre-gl-js",
+  "engineVersion": "6.23.0",
+  "sdk": "maplibre-gl",
+  "version": "6.23.0",
+  "surface": "view",
+  "protocol": 1,
+  "command": ["node", "$dir/run.ts"],
+  "capabilities": [
+    "camera",
+    "geojson",
+    "extrusion",
+    "cluster",
+    "wall-ao",
+    "globe",
+    "terrain",
+    "color-relief",
+    "feature-state",
+    "style-swap",
+    "image-sequence",
+    "concurrent",
+    "churn",
+    "ambient-light",
+    "distance-from-camera"
+  ]
+}

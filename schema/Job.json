@@ -15,6 +15,30 @@
             "type": "string",
             "format": "uri"
         },
+        "repeatActions": {
+            "type": "boolean"
+        },
+        "layout": {
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "dashboard"
+                },
+                {
+                    "type": "string",
+                    "const": "feed"
+                }
+            ]
+        },
+        "views": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/Place"
+            }
+        },
+        "overlay": {
+            "type": "string"
+        },
         "width": {
             "type": "integer",
             "minimum": -2147483648,
@@ -51,6 +75,24 @@
         "not": {}
     },
     "$defs": {
+        "Place": {
+            "type": "object",
+            "properties": {
+                "label": {
+                    "type": "string"
+                },
+                "camera": {
+                    "$ref": "#/$defs/Camera"
+                }
+            },
+            "required": [
+                "label",
+                "camera"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        },
         "Camera": {
             "type": "object",
             "properties": {
@@ -108,11 +150,67 @@
                 },
                 "data": {
                     "type": "string"
+                },
+                "cameras": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Camera"
+                    }
+                },
+                "scroll": {
+                    "type": "number"
+                },
+                "theme": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "day"
+                        },
+                        {
+                            "type": "string",
+                            "const": "night"
+                        },
+                        {
+                            "type": "string",
+                            "const": "aerial"
+                        }
+                    ]
+                },
+                "radar": {
+                    "type": "integer",
+                    "minimum": -2147483648,
+                    "maximum": 2147483647
+                },
+                "states": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Change"
+                    }
                 }
             },
             "required": [
                 "at",
                 "action"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        },
+        "Change": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "minimum": -2147483648,
+                    "maximum": 2147483647
+                },
+                "value": {
+                    "type": "number"
+                }
+            },
+            "required": [
+                "id",
+                "value"
             ],
             "unevaluatedProperties": {
                 "not": {}

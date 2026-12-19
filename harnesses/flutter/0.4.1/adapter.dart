@@ -7,6 +7,7 @@ import 'native.dart' if (dart.library.js_interop) 'web.dart';
 const sdk = 'flutter';
 
 class Adapter {
+  int radar = 0;
   late MapController map;
   late StyleController style;
   CameraUpdate camera(Map c) => CameraUpdate.position(
@@ -47,12 +48,17 @@ class Adapter {
   Future<void> apply(Map step) async {
     if (step['camera'] != null) {
       await map.moveCamera(camera(step['camera']));
-    } else if (step['data'] != null) {
+    }
+    if (step['data'] != null) {
       await style.sources.updateGeoJsonData(
         'observations',
         GeoJsonData.text(step['data']),
       );
-    } else {
+    } else if (step['radar'] != null) {
+      (style.layers['radar-$radar'] as RasterStyleLayer).opacity = Expression.literal(0);
+      radar = step['radar'];
+      (style.layers['radar-$radar'] as RasterStyleLayer).opacity = Expression.literal(0.84);
+    } else if (step['opacity'] != null) {
       (style.layers['observations'] as CircleStyleLayer).opacity =
           Expression.literal(step['opacity']);
     }

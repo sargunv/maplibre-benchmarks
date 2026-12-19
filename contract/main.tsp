@@ -22,12 +22,72 @@ model Fade extends Action {
 model Reveal extends Action {
   `op`: "reveal";
 }
+union Capability {
+  "camera", "geojson", "cluster", "extrusion", "wall-ao", "ambient-light", "distance-from-camera", "globe", "terrain",
+  "color-relief", "image-sequence", "feature-state", "style-swap", "concurrent", "churn",
+}
+model Track {
+  kind: "navigation";
+  url: url;
+  @minValue(0) track: int32;
+  @minValue(0) offset: int32;
+  @minValue(3) count: int32;
+}
+model Dataset {
+  kind: "transit" | "property" | "outdoor";
+  url: url;
+}
+model Census {
+  kind: "choropleth";
+  boundaries: url;
+  estimates: url;
+}
+model Radar {
+  kind: "weather";
+  start: string;
+  @minValue(2) @maxValue(16) frames: int32;
+  bounds: [float64, float64, float64, float64];
+}
+model Landscape {
+  kind: "skyline" | "architecture" | "terrain" | "globe";
+}
+model Place {
+  label: string;
+  camera: Camera;
+}
+model Grid {
+  kind: "dashboard";
+  views: [Place, Place, Place, Place];
+}
+model Feed {
+  kind: "feed";
+  @minItems(3) @maxItems(12) views: Place[];
+}
+model Theme { kind: "themes"; dark: url; }
+model Playback extends Action {
+  `op`: "follow" | "vehicles" | "radar" | "years" | "scroll" | "hold";
+}
+model GridPan extends Action {
+  `op`: "survey";
+  to: [Camera, Camera, Camera, Camera];
+}
+model Listings extends Action {
+  `op`: "listings";
+  @minValue(1) ceiling: int32;
+  select?: boolean;
+}
+model Swap extends Action {
+  `op`: "switch";
+  theme: "day" | "night" | "aerial";
+}
 @jsonSchema model Scenario {
+  title?: string;
+  scene?: Track | Dataset | Census | Radar | Landscape | Grid | Feed | Theme;
   protocol: 1;
   style: url;
   points?: url;
   initial: Camera;
-  @minItems(1) actions: (Motion | Fade | Reveal)[];
+  @minItems(1) actions: (Motion | Fade | Reveal | Playback | GridPan | Listings | Swap)[];
 }
 model Sample {
   at: float64;
@@ -35,11 +95,24 @@ model Sample {
   camera?: Camera;
   opacity?: float64;
   data?: string;
+  cameras?: Camera[];
+  scroll?: float64;
+  theme?: "day" | "night" | "aerial";
+  radar?: int32;
+  states?: Change[];
+}
+model Change {
+  id: int32;
+  value: float64;
 }
 @jsonSchema model Job {
   protocol: 1;
   style: url;
   warmStyle?: url;
+  repeatActions?: boolean;
+  layout?: "dashboard" | "feed";
+  views?: Place[];
+  overlay?: string;
   width: int32;
   height: int32;
   initial: Camera;
@@ -50,7 +123,17 @@ model Dispatch {
   index: int32;
   time: float64;
 }
+model ViewTiming {
+  @minValue(0) index: int32;
+  @minValue(0) mounted: float64;
+  @minValue(0) first?: float64;
+  @minValue(0) full?: float64;
+  @minValue(0) removed: float64;
+  frames: float64[];
+}
 model Pass {
+  views?: ViewTiming[];
+  switches?: Dispatch[];
   @minValue(0) `init`?: float64;
   @minValue(0) styled?: float64;
   @minValue(0) full?: float64;
@@ -83,4 +166,5 @@ model Pass {
   webTarget?: "js" | "wasm";
   appId?: string;
   sdkOverlay?: boolean;
+  @minItems(1) capabilities: Capability[];
 }

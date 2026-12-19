@@ -6,5 +6,15 @@
   "version": "0.0.26",
   "surface": "offscreen",
   "protocol": 1,
-  "command": ["target/release/mln-bench", "rust"]
+  "command": ["target/release/mln-bench", "rust"],
+  "capabilities": [
+    "camera",
+    "geojson",
+    "extrusion",
+    "cluster",
+    "terrain",
+    "color-relief",
+    "globe",
+    "image-sequence"
+  ]
 }

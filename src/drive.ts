@@ -5,7 +5,7 @@ export async function drive(
   job: Job,
   trace: Trace,
   now: () => number,
-  apply: (s: Sample) => void,
+  apply: (s: Sample, index: number) => void,
 ) {
   const wait = async (target: number) => {
     while (now() < target)
@@ -21,7 +21,7 @@ export async function drive(
     const time = now();
     if (next?.action === s.action && time >= trace.start + next.at) continue;
     trace.sent.push({ index, time });
-    apply(s);
+    apply(s, index);
   }
   await wait(trace.start + job.duration + 1000);
   trace.end = now();

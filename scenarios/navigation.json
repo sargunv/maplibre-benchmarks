@@ -1,0 +1,36 @@
+{
+  "protocol": 1,
+  "title": "Kraków · Turn by turn",
+  "style": "https://tiles.openfreemap.org/styles/positron",
+  "scene": {
+    "kind": "navigation",
+    "url": "https://raw.githubusercontent.com/Project-OSRM/osrm-backend/master/test/data/poland_gps_traces.csv.gz",
+    "track": 18,
+    "offset": 176,
+    "count": 88
+  },
+  "initial": {
+    "lon": 19.9278583,
+    "lat": 50.0838729,
+    "zoom": 16.8,
+    "bearing": 88.5,
+    "pitch": 49
+  },
+  "actions": [
+    {
+      "op": "follow",
+      "duration": 12000
+    },
+    {
+      "op": "fly",
+      "duration": 2400,
+      "to": {
+        "lon": 19.9306,
+        "lat": 50.0858,
+        "zoom": 15.15,
+        "bearing": 0,
+        "pitch": 12
+      }
+    }
+  ]
+}

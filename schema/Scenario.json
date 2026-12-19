@@ -3,6 +3,37 @@
     "$id": "Scenario.json",
     "type": "object",
     "properties": {
+        "title": {
+            "type": "string"
+        },
+        "scene": {
+            "anyOf": [
+                {
+                    "$ref": "#/$defs/Track"
+                },
+                {
+                    "$ref": "#/$defs/Dataset"
+                },
+                {
+                    "$ref": "#/$defs/Census"
+                },
+                {
+                    "$ref": "#/$defs/Radar"
+                },
+                {
+                    "$ref": "#/$defs/Landscape"
+                },
+                {
+                    "$ref": "#/$defs/Grid"
+                },
+                {
+                    "$ref": "#/$defs/Feed"
+                },
+                {
+                    "$ref": "#/$defs/Theme"
+                }
+            ]
+        },
         "protocol": {
             "type": "number",
             "const": 1
@@ -30,6 +61,18 @@
                     },
                     {
                         "$ref": "#/$defs/Reveal"
+                    },
+                    {
+                        "$ref": "#/$defs/Playback"
+                    },
+                    {
+                        "$ref": "#/$defs/GridPan"
+                    },
+                    {
+                        "$ref": "#/$defs/Listings"
+                    },
+                    {
+                        "$ref": "#/$defs/Swap"
                     }
                 ]
             },
@@ -46,6 +89,256 @@
         "not": {}
     },
     "$defs": {
+        "Track": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "const": "navigation"
+                },
+                "url": {
+                    "type": "string",
+                    "format": "uri"
+                },
+                "track": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                },
+                "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                },
+                "count": {
+                    "type": "integer",
+                    "minimum": 3,
+                    "maximum": 2147483647
+                }
+            },
+            "required": [
+                "kind",
+                "url",
+                "track",
+                "offset",
+                "count"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        },
+        "Dataset": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "transit"
+                        },
+                        {
+                            "type": "string",
+                            "const": "property"
+                        },
+                        {
+                            "type": "string",
+                            "const": "outdoor"
+                        }
+                    ]
+                },
+                "url": {
+                    "type": "string",
+                    "format": "uri"
+                }
+            },
+            "required": [
+                "kind",
+                "url"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        },
+        "Census": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "const": "choropleth"
+                },
+                "boundaries": {
+                    "type": "string",
+                    "format": "uri"
+                },
+                "estimates": {
+                    "type": "string",
+                    "format": "uri"
+                }
+            },
+            "required": [
+                "kind",
+                "boundaries",
+                "estimates"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        },
+        "Radar": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "const": "weather"
+                },
+                "start": {
+                    "type": "string"
+                },
+                "frames": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 16
+                },
+                "bounds": {
+                    "type": "array",
+                    "prefixItems": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "number"
+                        }
+                    ],
+                    "minItems": 4,
+                    "maxItems": 4
+                }
+            },
+            "required": [
+                "kind",
+                "start",
+                "frames",
+                "bounds"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        },
+        "Landscape": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "skyline"
+                        },
+                        {
+                            "type": "string",
+                            "const": "architecture"
+                        },
+                        {
+                            "type": "string",
+                            "const": "terrain"
+                        },
+                        {
+                            "type": "string",
+                            "const": "globe"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "kind"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        },
+        "Grid": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "const": "dashboard"
+                },
+                "views": {
+                    "type": "array",
+                    "prefixItems": [
+                        {
+                            "$ref": "#/$defs/Place"
+                        },
+                        {
+                            "$ref": "#/$defs/Place"
+                        },
+                        {
+                            "$ref": "#/$defs/Place"
+                        },
+                        {
+                            "$ref": "#/$defs/Place"
+                        }
+                    ],
+                    "minItems": 4,
+                    "maxItems": 4
+                }
+            },
+            "required": [
+                "kind",
+                "views"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        },
+        "Feed": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "const": "feed"
+                },
+                "views": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Place"
+                    },
+                    "minItems": 3,
+                    "maxItems": 12
+                }
+            },
+            "required": [
+                "kind",
+                "views"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        },
+        "Theme": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "const": "themes"
+                },
+                "dark": {
+                    "type": "string",
+                    "format": "uri"
+                }
+            },
+            "required": [
+                "kind",
+                "dark"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        },
         "Camera": {
             "type": "object",
             "properties": {
@@ -161,6 +454,174 @@
                 {
                     "$ref": "#/$defs/Action"
                 }
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        },
+        "Playback": {
+            "type": "object",
+            "properties": {
+                "op": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "follow"
+                        },
+                        {
+                            "type": "string",
+                            "const": "vehicles"
+                        },
+                        {
+                            "type": "string",
+                            "const": "radar"
+                        },
+                        {
+                            "type": "string",
+                            "const": "years"
+                        },
+                        {
+                            "type": "string",
+                            "const": "scroll"
+                        },
+                        {
+                            "type": "string",
+                            "const": "hold"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "op"
+            ],
+            "allOf": [
+                {
+                    "$ref": "#/$defs/Action"
+                }
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        },
+        "GridPan": {
+            "type": "object",
+            "properties": {
+                "op": {
+                    "type": "string",
+                    "const": "survey"
+                },
+                "to": {
+                    "type": "array",
+                    "prefixItems": [
+                        {
+                            "$ref": "#/$defs/Camera"
+                        },
+                        {
+                            "$ref": "#/$defs/Camera"
+                        },
+                        {
+                            "$ref": "#/$defs/Camera"
+                        },
+                        {
+                            "$ref": "#/$defs/Camera"
+                        }
+                    ],
+                    "minItems": 4,
+                    "maxItems": 4
+                }
+            },
+            "required": [
+                "op",
+                "to"
+            ],
+            "allOf": [
+                {
+                    "$ref": "#/$defs/Action"
+                }
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        },
+        "Listings": {
+            "type": "object",
+            "properties": {
+                "op": {
+                    "type": "string",
+                    "const": "listings"
+                },
+                "ceiling": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                },
+                "select": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "op",
+                "ceiling"
+            ],
+            "allOf": [
+                {
+                    "$ref": "#/$defs/Action"
+                }
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        },
+        "Swap": {
+            "type": "object",
+            "properties": {
+                "op": {
+                    "type": "string",
+                    "const": "switch"
+                },
+                "theme": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "day"
+                        },
+                        {
+                            "type": "string",
+                            "const": "night"
+                        },
+                        {
+                            "type": "string",
+                            "const": "aerial"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "op",
+                "theme"
+            ],
+            "allOf": [
+                {
+                    "$ref": "#/$defs/Action"
+                }
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        },
+        "Place": {
+            "type": "object",
+            "properties": {
+                "label": {
+                    "type": "string"
+                },
+                "camera": {
+                    "$ref": "#/$defs/Camera"
+                }
+            },
+            "required": [
+                "label",
+                "camera"
             ],
             "unevaluatedProperties": {
                 "not": {}

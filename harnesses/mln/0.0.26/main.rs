@@ -34,6 +34,7 @@ struct Sample {
     camera: Option<Camera>,
     data: Option<String>,
     opacity: Option<f64>,
+    radar: Option<u8>,
 }
 #[derive(Deserialize)]
 struct Job {
@@ -41,6 +42,8 @@ struct Job {
     style: String,
     #[serde(rename = "warmStyle")]
     warm_style: Option<String>,
+    #[serde(default, rename = "repeatActions")]
+    repeat_actions: bool,
     width: u32,
     height: u32,
     initial: Camera,
@@ -53,6 +56,7 @@ unsafe extern "C" {
     fn bench_style(url: *const c_char);
     fn bench_camera(lon: f64, lat: f64, zoom: f64, bearing: f64, pitch: f64);
     fn bench_change(data: bool, json: *const c_char);
+    fn bench_radar(layer: *const c_char, opacity: *const c_char);
     fn bench_frame();
     fn bench_close();
 }
@@ -190,9 +194,30 @@ impl View {
             ),
         }
     }
-    fn apply(&self, s: &Sample) {
+    fn apply(&self, s: &Sample, radar: &mut u8) {
+        if let Some(next) = s.radar {
+            for (index, opacity) in [(*radar, "0"), (next, "0.84")] {
+                let layer = format!("radar-{index}");
+                match self {
+                    Self::C => unsafe {
+                        bench_radar(
+                            CString::new(layer).unwrap().as_ptr(),
+                            CString::new(opacity).unwrap().as_ptr(),
+                        )
+                    },
+                    Self::Rust(_, map) => drop(
+                        map.set_style_layer_property(&layer, "raster-opacity", opacity.to_owned())
+                            .unwrap(),
+                    ),
+                }
+            }
+            *radar = next;
+        }
         if let Some(c) = &s.camera {
-            return self.camera(c);
+            self.camera(c);
+        }
+        if s.data.is_none() && s.opacity.is_none() {
+            return;
         }
         let json = s
             .data
@@ -285,7 +310,8 @@ fn run(api: &str, job: &Job, url: &str, warm: bool) -> serde_json::Value {
     pump(ready + 500.0);
     let start = now();
     let mut sent = Vec::new();
-    if !warm {
+    let mut radar = 0;
+    if !warm || job.repeat_actions {
         for (index, s) in job.samples.iter().enumerate() {
             pump(start + s.at);
             let time = now();
@@ -296,7 +322,7 @@ fn run(api: &str, job: &Job, url: &str, warm: bool) -> serde_json::Value {
             {
                 continue;
             }
-            view.apply(s);
+            view.apply(s, &mut radar);
             sent.push(json!({"index":index,"time":time}));
         }
         pump(start + job.duration + 1000.0);

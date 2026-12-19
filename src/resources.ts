@@ -5,12 +5,28 @@ import type { StyleSpecification } from "maplibre-gl";
 
 import type { Scenario } from "./protocol.ts";
 import { compile } from "./protocol.ts";
+import { design } from "./scenes/index.ts";
 
 export type Asset = { body: Buffer; type: string; status: number };
 export type Network = { delayMs: number; mbps: number };
 const ofm = "https://tiles.openfreemap.org";
 function check(url: string) {
-  if (![ofm, "https://earthquake.usgs.gov"].includes(new URL(url).origin))
+  const target = new URL(url);
+  if (
+    ![
+      ofm,
+      "https://earthquake.usgs.gov",
+      "https://www2.census.gov",
+      "https://cdn.mbta.com",
+      "https://geo-dvf.s3.sbg.io.cloud.ovh.net",
+      "https://maplibre.org",
+      "https://mesonet.agron.iastate.edu",
+      "https://wmts.geo.admin.ch",
+      "https://s3.amazonaws.com/elevation-tiles-prod",
+      "https://raw.githubusercontent.com/Project-OSRM/osrm-backend",
+      "https://raw.githubusercontent.com/plotly/datasets",
+    ].some((prefix) => target.href.startsWith(prefix + "/"))
+  )
     throw Error("Unknown provider " + url);
 }
 async function download(url: string): Promise<Asset> {
@@ -26,6 +42,11 @@ async function download(url: string): Promise<Asset> {
         },
       });
       if (!res.ok) throw Error(`${res.status} ${url}`);
+      if (
+        url.includes("/wms/") &&
+        !res.headers.get("content-type")?.startsWith("image/png")
+      )
+        throw Error("Radar image unavailable");
       return {
         body: Buffer.from(await res.arrayBuffer()),
         type: res.headers.get("content-type") ?? "application/octet-stream",
@@ -94,42 +115,61 @@ export async function prepare(input: Scenario, cache: Cache) {
   const style = await cache.json<StyleSpecification>(input.style);
   if (style.version !== 8 || typeof style.sprite !== "string" || !style.glyphs)
     throw Error("Expected a v8 style with sprite and glyph templates");
+  const { variants, play } = await design(input, style, cache);
   const templates: string[] = [];
   function local(url: string, kind: string) {
     check(url);
-    if (!url.startsWith(ofm + "/"))
-      throw Error("Only OpenFreeMap resources supported");
+
     const id = templates.push(url) - 1;
     if (kind === "sprite") return "/sprite/" + id + "/atlas";
     if (kind === "glyph") return "/glyph/" + id + "/{fontstack}/{range}.pbf";
+    if (kind === "image") return "/image/" + id + ".png";
     return (
-      "/tile/" + id + "/{z}/{x}/{y}" + (url.endsWith(".png") ? ".png" : ".pbf")
+      "/tile/" +
+      id +
+      "/{z}/{x}/{y}" +
+      (url.endsWith(".png") ? ".png" : url.endsWith(".jpeg") ? ".jpeg" : ".pbf")
     );
   }
-  style.sprite = local(style.sprite, "sprite");
-  style.glyphs = local(style.glyphs, "glyph");
-  for (const source of Object.values(style.sources)) {
-    if (source.type !== "vector" && source.type !== "raster")
-      throw Error("Unsupported source " + source.type);
-    if (source.url) {
-      const meta = await cache.json<{
-        tiles: string[];
-        minzoom: number;
-        maxzoom: number;
-        attribution: string;
-      }>(source.url);
-      delete source.url;
-      source.tiles = meta.tiles;
-      source.minzoom ??= meta.minzoom;
-      source.maxzoom ??= meta.maxzoom;
-      source.attribution ??= meta.attribution;
+  variants.set("day", style);
+  for (const style of variants.values()) {
+    if (typeof style.sprite !== "string" || !style.glyphs)
+      throw Error("Style requires glyphs and a sprite");
+    style.sprite = local(style.sprite, "sprite");
+    style.glyphs = local(style.glyphs, "glyph");
+    for (const source of Object.values(style.sources)) {
+      if (source.type === "geojson" && typeof source.data === "object")
+        continue;
+      if (source.type === "image" && source.url) {
+        source.url = local(source.url, "image");
+        continue;
+      }
+      if (
+        source.type !== "vector" &&
+        source.type !== "raster" &&
+        source.type !== "raster-dem"
+      )
+        throw Error("Unsupported source " + source.type);
+      if (source.url) {
+        const meta = await cache.json<{
+          tiles: string[];
+          minzoom: number;
+          maxzoom: number;
+          attribution: string;
+        }>(source.url);
+        delete source.url;
+        source.tiles = meta.tiles;
+        source.minzoom ??= meta.minzoom;
+        source.maxzoom ??= meta.maxzoom;
+        source.attribution ??= meta.attribution;
+      }
+      const url = source.tiles?.[0];
+      if (!url || !["{z}", "{x}", "{y}"].every((key) => url.includes(key)))
+        throw Error("Expected XYZ template");
+      source.tiles = [local(url, "tile")];
     }
-    const url = source.tiles?.[0];
-    if (!url || !["{z}", "{x}", "{y}"].every((key) => url.includes(key)))
-      throw Error("Expected XYZ template");
-    source.tiles = [local(url, "tile")];
+    style.transition = { duration: 0, delay: 0 };
   }
-  style.transition = { duration: 0, delay: 0 };
   const features: unknown[] = [];
   if (input.points) {
     const data = await cache.json<FeatureCollection>(input.points);
@@ -150,10 +190,23 @@ export async function prepare(input: Scenario, cache: Cache) {
     )
       throw Error("Base style already uses the observations ID");
   }
-  const plan = compile(input, features);
+  const plan = compile(input, features, play);
+  const overlay = style.layers.filter(
+    (l) => "source" in l && l.source === "observations",
+  );
   function file(path: string, base: string, sdkOverlay = false) {
-    if (path === "/style.json") {
-      const copy = structuredClone(style);
+    const theme =
+      path === "/style.json"
+        ? "day"
+        : /^\/(day|aerial|night)\.json$/.exec(path)?.[1];
+    if (theme && variants.has(theme)) {
+      const copy = structuredClone(variants.get(theme)!);
+      if (sdkOverlay && overlay.length) {
+        delete copy.sources.observations;
+        copy.layers = copy.layers.filter(
+          (l) => !("source" in l && l.source === "observations"),
+        );
+      }
       if (!sdkOverlay && input.points) {
         copy.sources.observations = {
           type: "geojson",
@@ -174,7 +227,13 @@ export async function prepare(input: Scenario, cache: Cache) {
       copy.sprite = base + copy.sprite;
       copy.glyphs = base + copy.glyphs;
       for (const src of Object.values(copy.sources)) {
-        if ((src.type === "vector" || src.type === "raster") && src.tiles)
+        if (src.type === "image") src.url = base + src.url;
+        if (
+          (src.type === "vector" ||
+            src.type === "raster" ||
+            src.type === "raster-dem") &&
+          src.tiles
+        )
           src.tiles = src.tiles.map((tile) => base + tile);
       }
       return {
@@ -183,10 +242,20 @@ export async function prepare(input: Scenario, cache: Cache) {
         status: 200,
       };
     }
+    const image = /^\/image\/(\d+)\.png$/.exec(path);
+    if (
+      image &&
+      templates[Number(image[1])]?.startsWith(
+        "https://mesonet.agron.iastate.edu/",
+      )
+    )
+      return cache.get(templates[Number(image[1])]!);
     const parts = path.split("/");
     const template = templates[Number(parts[2])];
     if (!template) throw Error("Unknown template " + path);
-    const tile = /^\/tile\/\d+\/(\d+)\/(\d+)\/(\d+)\.(png|pbf)$/.exec(path);
+    const tile = /^\/tile\/\d+\/(\d+)\/(\d+)\/(\d+)\.(png|jpeg|pbf)$/.exec(
+      path,
+    );
     if (tile)
       return cache.get(
         template
@@ -208,7 +277,24 @@ export async function prepare(input: Scenario, cache: Cache) {
       );
     throw Error("Unknown resource " + path);
   }
-  return { plan, file };
+  return {
+    plan,
+    file,
+    overlay: overlay.length
+      ? JSON.stringify({
+          layers: overlay,
+          options: sourceOptions(style.sources.observations),
+        })
+      : undefined,
+  };
+}
+
+function sourceOptions(
+  source: StyleSpecification["sources"][string] | undefined,
+) {
+  if (source?.type !== "geojson" || !source.cluster) return {};
+  const { cluster, clusterRadius, clusterMaxZoom } = source;
+  return { cluster, clusterRadius, clusterMaxZoom };
 }
 
 // Serialize transfers on one simulated downlink shared by concurrent requests.

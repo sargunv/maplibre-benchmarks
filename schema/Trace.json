@@ -3,6 +3,18 @@
     "$id": "Trace.json",
     "type": "object",
     "properties": {
+        "views": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/ViewTiming"
+            }
+        },
+        "switches": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/Dispatch"
+            }
+        },
         "init": {
             "type": "number",
             "minimum": 0
@@ -72,6 +84,47 @@
         "not": {}
     },
     "$defs": {
+        "ViewTiming": {
+            "type": "object",
+            "properties": {
+                "index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                },
+                "mounted": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "first": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "full": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "removed": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "frames": {
+                    "type": "array",
+                    "items": {
+                        "type": "number"
+                    }
+                }
+            },
+            "required": [
+                "index",
+                "mounted",
+                "removed",
+                "frames"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        },
         "Dispatch": {
             "type": "object",
             "properties": {
@@ -95,6 +148,18 @@
         "Pass": {
             "type": "object",
             "properties": {
+                "views": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/ViewTiming"
+                    }
+                },
+                "switches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Dispatch"
+                    }
+                },
                 "init": {
                     "type": "number",
                     "minimum": 0

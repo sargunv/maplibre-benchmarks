@@ -12,5 +12,16 @@
     "-cp",
     "$dir/build/install/ffi-kotlin/lib/*",
     "BenchKt"
+  ],
+  "capabilities": [
+    "camera",
+    "geojson",
+    "extrusion",
+    "cluster",
+    "terrain",
+    "color-relief",
+    "globe",
+    "image-sequence",
+    "feature-state"
   ]
 }

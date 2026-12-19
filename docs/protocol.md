@@ -10,39 +10,55 @@ viewport.
 
 ## Author a workload
 
-Copy [Paris](../scenarios/paris.json) to a new file under `scenarios/` and use
-the filename stem with `--scenario`. Supply an OpenFreeMap v8 style with XYZ
+Copy [Skyline](../scenarios/skyline.json) to a new file under `scenarios/` and
+use the filename stem with `--scenario`. Supply an OpenFreeMap v8 style with XYZ
 vector or raster tiles, one sprite URL and a glyph template. The controller
 resolves TileJSON before measurement. Add a provider in
 [resources.ts](../src/resources.ts) with rewrite and offline tests before using
-a different URL format. A point dataset must be a GeoJSON FeatureCollection.
+a different URL format. See [scenario designs](scenarios.md) for data formats.
+Omitting `scene` allows a camera-only scenario or a legacy point GeoJSON
+FeatureCollection.
 
 Each action occupies its entire `duration`. The compiler produces timestamps
 relative to the start of the action sequence. The first sample is due at the
 beginning of the action and the final value is held for the last interval.
 
-| Action  | Meaning                                                                                                                                                                                                      |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| pan     | Linearly interpolate all five camera values to `to` at 60 updates per second. Use short local routes away from the date line.                                                                                |
-| fly     | Smoothstep the camera to `to`, subtracting a half sine wave of amplitude 1.7 from zoom. This shared flight path avoids SDK-specific easing and timing.                                                       |
-| jump    | Apply `to` once and hold for the rest of the action.                                                                                                                                                         |
-| reveal  | Starting with an empty GeoJSON source, send increasing fractions of the reversed point feed at 10 Hz. The USGS feed is newest first. Use the most recent week's locations, dropping altitude and attributes. |
-| opacity | Change `circle-opacity` on the observations layer from the previous value to `to` at 60 Hz. Initial opacity is 1.                                                                                            |
+| Action   | Meaning                                                                                                                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| pan      | Linearly interpolate all five camera values to `to` at 60 updates per second. Use short local routes away from the date line.                                                                                |
+| fly      | Smoothstep the camera to `to`, subtracting a half sine wave of amplitude 1.7 from zoom. This shared flight path avoids SDK-specific easing and timing.                                                       |
+| jump     | Apply `to` once and hold for the rest of the action.                                                                                                                                                         |
+| reveal   | Starting with an empty GeoJSON source, send increasing fractions of the reversed point feed at 10 Hz. The USGS feed is newest first. Use the most recent week's locations, dropping altitude and attributes. |
+| opacity  | Change `circle-opacity` on the observations layer from the previous value to `to` at 60 Hz. Initial opacity is 1.                                                                                            |
+| follow   | Resample the route by distance. Send camera and GeoJSON together at 60 Hz.                                                                                                                                   |
+| vehicles | Interpolate matched positions and headings at 5 Hz.                                                                                                                                                          |
+| years    | Apply nine county feature-state batches from 2011 to 2019.                                                                                                                                                   |
+| radar    | Step through the specified image sources in order, toggling raster opacity.                                                                                                                                  |
+| listings | Replace the GeoJSON with sales below the price ceiling and optionally select the nearest.                                                                                                                    |
+| survey   | Interpolate all four cameras at 60 Hz.                                                                                                                                                                       |
+| scroll   | Advance the feed in card heights at 60 Hz. Mount each intersecting card and dispose each departing one.                                                                                                      |
+| hold     | Leave all views in place for the observation window.                                                                                                                                                         |
+| switch   | Replace the current style with a named variant at the beginning of the window.                                                                                                                               |
 
 Built-in style transitions are disabled for these scripted updates. The job
-contains a sequence of camera states, numeric opacities and GeoJSON strings.
-GeoJSON decoding by the binding is part of the workload. The coordinator
-prepares the feed once and transfers the job before starting the clock.
+contains camera states, numeric opacities, GeoJSON strings, feature states,
+radar indices, style names and optional multi-map commands. GeoJSON decoding by
+the binding is part of the workload. The coordinator prepares data once and
+transfers the job before starting the clock. A scene declares its purpose in
+`scene.kind`. The compiler derives requirements and validates compatible
+actions. Every harness declares `capabilities` for that SDK version and target.
+Missing capabilities yield a skipped row and no trial. A driver must implement
+all fields of each dispatched sample.
 
 ## Serve resources
 
 1. Fetch the style and metadata. Resolve source templates and replace external
-   tile, glyph and sprite locations with trial-local URLs. Choose the first
-   template of equivalent hosts. Use a new URL prefix for every map to avoid
-   reusing SDK HTTP caches.
+   tile, DEM, image, glyph and sprite locations with trial-local URLs. Choose
+   the first template of equivalent hosts. Use a new URL prefix for every map to
+   avoid reusing SDK HTTP caches.
 2. Run each selected harness once without shaping. Cache the union of actual
    requests by upstream URL. Concurrent requests for a resource share a
-   download. A failed capture stops the comparison.
+   download. A failed capture invalidates that harness for the scenario.
 3. Freeze the in-memory cache. A new URL invalidates the attempt. No measured
    resource request can fall back to the upstream network. This can catch a
    transient tile or glyph that a fast camera pass skipped during discovery.
@@ -50,8 +66,8 @@ prepares the feed once and transfers the job before starting the clock.
    with a fresh map, at most twice. The report lists discarded attempts. Only a
    complete frozen replay contributes metrics.
 4. Replay serially, rotating the first harness each round. Delay every style,
-   tile, sprite and glyph response by `--delay`, then reserve its payload on one
-   shared FIFO link. Transfer time is decoded bytes × 8 / (Mbps × 1000)
+   tile, image, sprite and glyph response by `--delay`, then reserve its payload
+   on one shared FIFO link. Transfer time is decoded bytes × 8 / (Mbps × 1000)
    milliseconds. Zero means uncapped. The model delivers whole responses,
    without packet loss, TCP startup, compression or jitter. It leaves control
    traffic untouched. OS scheduling and device transport still add latency.
@@ -90,11 +106,11 @@ trial.
 
 Mobile manifests specify `platform` and `appId`. The optional `--android` serial
 and `--ios` simulator UDID select which installed app to launch for each trial.
-The controller accepts no job claims while it switches apps. Compose and React
-Native set `sdkOverlay` because their declarative APIs own the observations
-source and layer. They add a radius-4, #e64a19 circle above the base style and
-drive its opacity and GeoJSON from the same samples. Other clients receive that
-layer in the local style document.
+The controller accepts no job claims while it switches apps. React Native sets
+`sdkOverlay` because its declarative API owns the observations source and
+layers. For a scene it receives the serialized layer list and source options in
+`job.overlay`. For the legacy point workload it uses the original radius-4
+orange circle. Other clients receive these layers in the local style document.
 
 Start a monotonic timer before creating the map. Record `init` when assigning
 the scenario style and use that assignment as zero for every other timestamp.
@@ -115,18 +131,44 @@ is the first in a fresh process or browser. Pass an Android serial or simulator
 UDID to get a fresh mobile process. A manually opened companion can already be
 warm. OS and driver caches can survive process restarts.
 
-The first map runs the complete workload. With `--warm` the job includes
-`warmStyle`. Dispose the first map and create a second one in the same process,
-browser page or app. Use the original camera and layer setup. The second map
-receives fresh URLs for all resources, with the same delay and bandwidth
-settings. Wait 500 ms after readiness, skip actions and return the second pass
-as `warm` in the original trace, with its own clock and an empty `sent` list.
-Only the first map contributes action metrics. Each pass must serve tiles.
-Either pass can invalidate the pair.
+The default mode runs a single full sequence. In `warm` and `cached` modes the
+job carries `warmStyle` and `repeatActions: true`. Dispose the first map or
+group. Recreate it in the same process, page or app with a separate clock, fresh
+local URLs and the original cameras. Repeat all actions after the usual settling
+period. Return the entire second pass under `warm`. The reader also accepts
+older startup-only jobs without `repeatActions`. Either pass can invalidate the
+pair.
 
-The first map's resource log covers the entire scenario. The separate
-`warmResources` log covers startup alone. Request `at` timestamps use the
-controller's trial clock. Do not subtract them from client frame timestamps.
+Both passes use the same network settings. In `cached` mode only, the second
+pass bypasses artificial shaping for paths served in the first pass. An unseen
+resource still crosses the simulated link. All responses use `no-store`. This
+models transfer savings while retaining request, decode and rendering work. It
+does not prime an SDK's own HTTP cache.
+
+`requests` and `warmResources.requests` each span one complete pass. A served
+cache hit carries `cached: true`. Resource timestamps use the controller's
+clock, separate from the client clocks.
+
+## Multiple maps and switches
+
+A dashboard starts four 180 × 270 maps. The feed starts two 360 × 270 maps and
+can have a third partially visible. The first view supplies top-level frame
+times. Ready waits for all initial views. Each entry of `views` logs mount,
+first and full callbacks, all frame timestamps and removal on the pass clock.
+Initial views use the shared style assignment as mount zero. Later mounts
+include creation. Report per-view gaps during a survey, and time to first and
+full frame relative to mount. A card can leave before it reaches full. A missing
+first frame, missing card, or early dashboard disposal invalidates the pass.
+
+Use the per-view table for scroll workloads. The offscreen driver creates and
+releases real independent map targets at the same viewport boundaries. It omits
+UI scrolling and composition. Frame streams from several maps are never added
+into an FPS figure.
+
+A style switch preserves the map instance and camera. Ignore frames until the
+replacement style parses. Log the first complete frame against the dispatch
+index in `switches`. Missing the completion window invalidates the trial.
+`switchMs` includes fetch, parse and rendering.
 
 ## Interpret a trace
 

@@ -9,5 +9,12 @@
     ".work/benchmodern-linux/build/linux/$arch/release/bundle/benchmodern"
   ],
   "surface": "view",
-  "protocol": 1
+  "protocol": 1,
+  "capabilities": [
+    "camera",
+    "geojson",
+    "extrusion",
+    "cluster",
+    "image-sequence"
+  ]
 }

@@ -99,6 +99,13 @@
         },
         "sdkOverlay": {
             "type": "boolean"
+        },
+        "capabilities": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/Capability"
+            },
+            "minItems": 1
         }
     },
     "required": [
@@ -108,9 +115,76 @@
         "sdk",
         "version",
         "protocol",
-        "surface"
+        "surface",
+        "capabilities"
     ],
     "unevaluatedProperties": {
         "not": {}
+    },
+    "$defs": {
+        "Capability": {
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "camera"
+                },
+                {
+                    "type": "string",
+                    "const": "geojson"
+                },
+                {
+                    "type": "string",
+                    "const": "cluster"
+                },
+                {
+                    "type": "string",
+                    "const": "extrusion"
+                },
+                {
+                    "type": "string",
+                    "const": "wall-ao"
+                },
+                {
+                    "type": "string",
+                    "const": "ambient-light"
+                },
+                {
+                    "type": "string",
+                    "const": "distance-from-camera"
+                },
+                {
+                    "type": "string",
+                    "const": "globe"
+                },
+                {
+                    "type": "string",
+                    "const": "terrain"
+                },
+                {
+                    "type": "string",
+                    "const": "color-relief"
+                },
+                {
+                    "type": "string",
+                    "const": "image-sequence"
+                },
+                {
+                    "type": "string",
+                    "const": "feature-state"
+                },
+                {
+                    "type": "string",
+                    "const": "style-swap"
+                },
+                {
+                    "type": "string",
+                    "const": "concurrent"
+                },
+                {
+                    "type": "string",
+                    "const": "churn"
+                }
+            ]
+        }
     }
 }

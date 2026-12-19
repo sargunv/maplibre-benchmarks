@@ -117,6 +117,14 @@ void bench_change(bool data, const char* json) {
   }
 }
 
+void bench_radar(const char* layer, const char* opacity) {
+  check(mln_map_set_style_layer_property(
+    map, mln_buffer_view_from_cstr(layer),
+    mln_buffer_view_from_cstr("raster-opacity"),
+    mln_buffer_view_from_cstr(opacity), nullptr, nullptr
+  ));
+}
+
 void bench_frame() {
   mln_render_frame_batch batch = MLN_HANDLE_NULL;
   mln_render_frame_batch_view view = {.size = sizeof(view)};

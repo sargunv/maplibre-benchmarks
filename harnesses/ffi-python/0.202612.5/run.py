@@ -113,7 +113,9 @@ def main(url: str) -> None:
       pump(now() + 20)
     pump(ready + 500)
     start = now()
-    samples = [] if warm else plan["samples"]
+    playback = not warm or plan.get("repeatActions", False)
+    samples = plan["samples"] if playback else []
+    radar = 0
     for i, s in enumerate(samples):
       pump(start + s["at"])
       time = now()
@@ -126,15 +128,31 @@ def main(url: str) -> None:
       sent.append({"index": i, "time": time})
       if "camera" in s:
         move(s["camera"])
-      elif "opacity" in s:
+      for change in s.get("states", []):
+        view.discarding.set_feature_state(
+          mln.FeatureStateSelector(
+            source_id="counties",
+            feature_id=mln.FeatureIdUintValueVariant(change["id"]),
+          ),
+          {"growth": change["value"]},
+        )
+      if "radar" in s:
+        view.discarding.set_style_layer_property(
+          f"radar-{radar}", "raster-opacity", 0
+        )
+        radar = s["radar"]
+        view.discarding.set_style_layer_property(
+          f"radar-{radar}", "raster-opacity", 0.84
+        )
+      if "opacity" in s:
         view.discarding.set_style_layer_property(
           "observations", "circle-opacity", s["opacity"]
         )
-      else:
+      elif "data" in s:
         view.discarding.set_geo_json_source_data(
           "observations", mln.JsonDocumentTextVariant(json.loads(s["data"]))
         )
-    if not warm:
+    if playback:
       pump(start + plan["duration"] + 1000)
     end = now()
     view.release().result()

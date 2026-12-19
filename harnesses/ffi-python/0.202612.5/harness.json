@@ -6,5 +6,16 @@
   "version": "0.202612.5",
   "surface": "offscreen",
   "protocol": 1,
-  "command": ["uv", "run", "--locked", "python", "$dir/run.py"]
+  "command": ["uv", "run", "--locked", "python", "$dir/run.py"],
+  "capabilities": [
+    "camera",
+    "geojson",
+    "extrusion",
+    "cluster",
+    "terrain",
+    "color-relief",
+    "globe",
+    "image-sequence",
+    "feature-state"
+  ]
 }

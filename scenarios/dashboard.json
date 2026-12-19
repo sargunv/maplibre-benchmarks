@@ -1,0 +1,97 @@
+{
+  "protocol": 1,
+  "title": "Harbour watch · Four cities",
+  "style": "https://tiles.openfreemap.org/styles/positron",
+  "scene": {
+    "kind": "dashboard",
+    "views": [
+      {
+        "label": "Amsterdam",
+        "camera": {
+          "lon": 4.896,
+          "lat": 52.372,
+          "zoom": 13,
+          "bearing": 0,
+          "pitch": 0
+        }
+      },
+      {
+        "label": "Copenhagen",
+        "camera": {
+          "lon": 12.591,
+          "lat": 55.679,
+          "zoom": 13.5,
+          "bearing": 0,
+          "pitch": 0
+        }
+      },
+      {
+        "label": "Stockholm",
+        "camera": {
+          "lon": 18.07,
+          "lat": 59.324,
+          "zoom": 13,
+          "bearing": 0,
+          "pitch": 0
+        }
+      },
+      {
+        "label": "Helsinki",
+        "camera": {
+          "lon": 24.954,
+          "lat": 60.165,
+          "zoom": 13.15,
+          "bearing": 0,
+          "pitch": 0
+        }
+      }
+    ]
+  },
+  "initial": {
+    "lon": 4.896,
+    "lat": 52.372,
+    "zoom": 13,
+    "bearing": 0,
+    "pitch": 0
+  },
+  "actions": [
+    {
+      "op": "hold",
+      "duration": 1400
+    },
+    {
+      "op": "survey",
+      "duration": 5000,
+      "to": [
+        {
+          "lon": 4.909,
+          "lat": 52.381,
+          "zoom": 14.2,
+          "bearing": 42,
+          "pitch": 30
+        },
+        {
+          "lon": 12.608,
+          "lat": 55.671,
+          "zoom": 14,
+          "bearing": -30,
+          "pitch": 15
+        },
+        {
+          "lon": 18.083,
+          "lat": 59.326,
+          "zoom": 14.5,
+          "bearing": 74,
+          "pitch": 40
+        },
+        {
+          "lon": 24.961,
+          "lat": 60.174,
+          "zoom": 13.8,
+          "bearing": -70,
+          "pitch": 5
+        }
+      ]
+    }
+  ]
+}

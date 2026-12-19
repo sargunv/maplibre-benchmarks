@@ -1,0 +1,97 @@
+{
+  "protocol": 1,
+  "title": "Coastal escapes · City cards",
+  "style": "https://tiles.openfreemap.org/styles/bright",
+  "scene": {
+    "kind": "feed",
+    "views": [
+      {
+        "label": "Porto",
+        "camera": {
+          "lon": -8.612,
+          "lat": 41.141,
+          "zoom": 13.8,
+          "bearing": 0,
+          "pitch": 0
+        }
+      },
+      {
+        "label": "Naples",
+        "camera": {
+          "lon": 14.252,
+          "lat": 40.838,
+          "zoom": 13,
+          "bearing": 0,
+          "pitch": 0
+        }
+      },
+      {
+        "label": "Venice",
+        "camera": {
+          "lon": 12.334,
+          "lat": 45.436,
+          "zoom": 13.65,
+          "bearing": 0,
+          "pitch": 0
+        }
+      },
+      {
+        "label": "Split",
+        "camera": {
+          "lon": 16.44,
+          "lat": 43.507,
+          "zoom": 14,
+          "bearing": 0,
+          "pitch": 0
+        }
+      },
+      {
+        "label": "Dubrovnik",
+        "camera": {
+          "lon": 18.109,
+          "lat": 42.64,
+          "zoom": 14.6,
+          "bearing": 0,
+          "pitch": 0
+        }
+      },
+      {
+        "label": "Valletta",
+        "camera": {
+          "lon": 14.514,
+          "lat": 35.895,
+          "zoom": 14.25,
+          "bearing": 0,
+          "pitch": 0
+        }
+      },
+      {
+        "label": "Chania",
+        "camera": {
+          "lon": 24.017,
+          "lat": 35.517,
+          "zoom": 14.25,
+          "bearing": 0,
+          "pitch": 0
+        }
+      }
+    ]
+  },
+  "initial": {
+    "lon": -8.612,
+    "lat": 41.141,
+    "zoom": 13.8,
+    "bearing": 0,
+    "pitch": 0
+  },
+  "actions": [
+    {
+      "op": "scroll",
+      "duration": 8500
+    },
+    {
+      "op": "hold",
+      "duration": 900
+    }
+  ]
+}

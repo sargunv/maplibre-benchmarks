@@ -1,12 +1,25 @@
 {
   "id": "flutter-gl-web",
   "engine": "maplibre-gl-js",
-  "engineVersion": "6.22.0",
+  "engineVersion": "6.23.0",
   "sdk": "Flutter maplibre_gl",
   "version": "0.28.1",
   "platform": "web",
   "webTarget": "js",
   "webRoot": ".work/benchclassic-web/build/web",
   "surface": "view",
-  "protocol": 1
+  "protocol": 1,
+  "capabilities": [
+    "camera",
+    "geojson",
+    "extrusion",
+    "cluster",
+    "wall-ao",
+    "globe",
+    "terrain",
+    "color-relief",
+    "image-sequence",
+    "ambient-light",
+    "distance-from-camera"
+  ]
 }

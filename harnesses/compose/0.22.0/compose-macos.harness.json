@@ -6,7 +6,20 @@
   "version": "0.22.0",
   "platform": "macos",
   "launch": ["$dir/hosts/build/MapBench.app/Contents/MacOS/MapBench"],
-  "sdkOverlay": true,
   "surface": "view",
-  "protocol": 1
+  "protocol": 1,
+  "capabilities": [
+    "camera",
+    "geojson",
+    "extrusion",
+    "cluster",
+    "feature-state",
+    "style-swap",
+    "image-sequence",
+    "terrain",
+    "color-relief",
+    "globe",
+    "concurrent",
+    "churn"
+  ]
 }

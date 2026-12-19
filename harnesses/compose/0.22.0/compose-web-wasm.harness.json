@@ -7,7 +7,20 @@
   "platform": "web",
   "webTarget": "wasm",
   "webRoot": "$dir/hosts/build/dist/wasmJs/productionExecutable",
-  "sdkOverlay": true,
   "surface": "view",
-  "protocol": 1
+  "protocol": 1,
+  "capabilities": [
+    "camera",
+    "geojson",
+    "extrusion",
+    "cluster",
+    "feature-state",
+    "style-swap",
+    "image-sequence",
+    "terrain",
+    "color-relief",
+    "globe",
+    "concurrent",
+    "churn"
+  ]
 }

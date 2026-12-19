@@ -11,8 +11,16 @@ import { platform, arch, release, cpus } from "node:os";
 import { dirname } from "node:path";
 import { parseArgs, promisify } from "node:util";
 
+import { gallery } from "./gallery.ts";
 import { metrics, snapshot, type RequestTiming } from "./measure.ts";
-import { harness, job, scenario, trace, type Trace } from "./protocol.ts";
+import {
+  capabilities,
+  harness,
+  job,
+  scenario,
+  trace,
+  type Trace,
+} from "./protocol.ts";
 import { markdown } from "./report.ts";
 import { Cache, link, prepare } from "./resources.ts";
 import { openWebPage } from "./web.ts";
@@ -21,11 +29,14 @@ const { values: args } = parseArgs({
   options: {
     list: { type: "boolean" },
     warm: { type: "boolean" },
-    scenario: { type: "string", default: "paris" },
+    mode: { type: "string" },
+    network: { type: "string", default: "local" },
+    proof: { type: "boolean" },
+    scenario: { type: "string", default: "navigation" },
     harness: { type: "string", default: "gl-js" },
     repeat: { type: "string", default: "1" },
-    delay: { type: "string", default: "0" },
-    mbps: { type: "string", default: "0" },
+    delay: { type: "string" },
+    mbps: { type: "string" },
     port: { type: "string", default: "7357" },
     host: { type: "string", default: "127.0.0.1" },
     android: { type: "string" },
@@ -42,11 +53,41 @@ if (new Set(ids).size !== ids.length) throw Error("Duplicate harness id");
 const scenarios = globSync("scenarios/*.json").map((path) =>
   path.split(/[\\/]/).at(-1)!.slice(0, -5),
 );
+const legacy = globSync("scenarios/legacy/*.json").map((path) =>
+  path.split(/[\\/]/).at(-1)!.slice(0, -5),
+);
+function readScene(name: string) {
+  if (!scenarios.includes(name) && !legacy.includes(name))
+    throw Error("Unknown scenario " + name);
+  return scenario(
+    read(
+      "scenarios/" + (legacy.includes(name) ? "legacy/" : "") + name + ".json",
+    ),
+  );
+}
 if (args.list) {
   console.table(
-    catalog.map(({ spec: { command: _command, ...rest } }) => rest),
+    catalog.map(({ spec: h }) => ({
+      id: h.id,
+      sdk: h.sdk,
+      version: h.version,
+      engine: h.engine,
+      renderer: h.engineVersion.slice(0, 16),
+      surface: h.surface,
+      capabilities: h.capabilities.join(", "),
+    })),
   );
-  console.log(scenarios);
+  console.table(
+    scenarios.map((name) => {
+      const scene = readScene(name);
+      return {
+        name,
+        title: scene.title,
+        requires: capabilities(scene).join(", "),
+      };
+    }),
+  );
+  console.log("Optional legacy scenarios", legacy);
   process.exit(0);
 }
 const selected = args.harness.split(",").map((id) => {
@@ -66,7 +107,26 @@ const selected = args.harness.split(",").map((id) => {
     throw Error(id + " requires " + item.spec.platform);
   return item;
 });
-const network = { delayMs: Number(args.delay), mbps: Number(args.mbps) };
+const mode = args.mode ?? (args.warm ? "warm" : "cold");
+if (!["cold", "warm", "cached"].includes(mode) || (args.warm && args.mode))
+  throw Error("Choose --mode cold, warm or cached");
+if (
+  args.proof &&
+  (args.harness !== "gl-js" || mode !== "cold" || args.repeat !== "1")
+)
+  throw Error("Use --proof with a single cold GL JS run");
+const profiles = new Map([
+  ["local", [0, 0]],
+  ["wifi", [12, 50]],
+  ["cellular", [55, 10]],
+  ["constrained", [140, 2]],
+]);
+const limits = profiles.get(args.network);
+if (!limits) throw Error("Unknown network profile " + args.network);
+const network = {
+  delayMs: Number(args.delay ?? limits[0]),
+  mbps: Number(args.mbps ?? limits[1]),
+};
 const repeat = Number(args.repeat);
 if (
   !Number.isSafeInteger(repeat) ||
@@ -76,6 +136,7 @@ if (
   throw Error("Invalid repeat or network settings");
 const output = "results/" + new Date().toISOString().replaceAll(":", "-");
 mkdirSync(output, { recursive: true });
+const proofs: { name: string; input: ReturnType<typeof scenario> }[] = [];
 const rows: Parameters<typeof markdown>[0] = [];
 let handle:
   | ((req: IncomingMessage, res: ServerResponse) => Promise<void>)
@@ -100,10 +161,33 @@ try {
   for (const name of args.scenario === "all"
     ? scenarios
     : args.scenario.split(",")) {
-    if (!scenarios.includes(name)) throw Error("Unknown scenario " + name);
-    const input = scenario(read("scenarios/" + name + ".json"));
+    const input = readScene(name);
+    const required = capabilities(input);
+    const supported = selected.filter(({ spec }) => {
+      const missing = required.filter((c) => !spec.capabilities.includes(c));
+      if (!missing.length) return true;
+      rows.push({ name, round: 0, harness: spec, skipped: missing });
+      console.log("Skipping", name, spec.id, missing.join(", "));
+      return false;
+    });
+    if (!supported.length) continue;
     const cache = new Cache();
-    const { plan, file } = await prepare(input, cache);
+    let prepared: Awaited<ReturnType<typeof prepare>>;
+    try {
+      prepared = await prepare(input, cache);
+    } catch (error) {
+      for (const h of supported)
+        rows.push({
+          name,
+          round: 0,
+          harness: h.spec,
+          invalid: "Preparation failed. " + String(error),
+        });
+      console.error(name, error);
+      process.exitCode = 1;
+      continue;
+    }
+    const { plan, file, overlay } = prepared;
     async function trial(
       { spec, dir }: (typeof selected)[number],
       round: number,
@@ -148,10 +232,11 @@ try {
       const done = Promise.withResolvers<Trace>();
       const timeout = setTimeout(
         () => done.reject(Error(label + " timeout")),
-        plan.duration + (args.warm ? 180000 : 90000),
+        (plan.duration + 90000) * (mode === "cold" ? 1 : 2),
       );
       const send = link(round ? network : { delayMs: 0, mbps: 0 });
       const log: RequestTiming[] = [];
+      const primed = new Set<string>();
       const trialStart = performance.now();
       const errors: string[] = [];
       let claimed = false;
@@ -159,7 +244,11 @@ try {
         job({
           ...plan,
           style: url + token + "/style.json",
-          ...(args.warm && { warmStyle: url + token + "/warm/style.json" }),
+          ...(mode !== "cold" && {
+            warmStyle: url + token + "/warm/style.json",
+            repeatActions: true,
+          }),
+          ...(spec.sdkOverlay && overlay ? { overlay } : {}),
         });
       handle = async (req, res) => {
         const path = new URL(req.url!, origin).pathname;
@@ -183,7 +272,7 @@ try {
           res.writeHead(404).end();
           return;
         }
-        const warm = args.warm && path.startsWith(token + "/warm/");
+        const warm = mode !== "cold" && path.startsWith(token + "/warm/");
         const base = token + (warm ? "/warm" : "");
         const resource = path.slice(base.length);
         if (resource === "/job") {
@@ -226,10 +315,13 @@ try {
             spec.sdkOverlay,
           );
           if (res.destroyed) return;
-          await send(asset.body.length);
+          if (warm && mode === "cached" && primed.has(resource))
+            entry.cached = true;
+          else await send(asset.body.length);
           if (res.destroyed) return;
           entry.bytes = asset.body.length;
           entry.outcome = "served";
+          if (!warm) primed.add(resource);
           entry.ms = performance.now() - start;
           res
             .writeHead(asset.status, { "Content-Type": asset.type })
@@ -247,7 +339,11 @@ try {
       const child =
         cmd &&
         spawn(cmd[0]!, [...cmd.slice(1), url], {
-          env: spec.launch ? { ...process.env, BENCH_JOB: url } : process.env,
+          env: {
+            ...process.env,
+            ...(spec.launch ? { BENCH_JOB: url } : {}),
+            BENCH_PROOF: args.proof && round ? output + "/" + name : undefined,
+          },
           stdio: ["ignore", "pipe", "inherit"],
         });
       if (child) {
@@ -293,14 +389,18 @@ try {
         if (!round) await cache.settle();
         raw.errors.push(...errors);
         const { requests, tiles } = snapshot(log.filter((r) => !r.warm));
-        const warmResources = args.warm
-          ? snapshot(log.filter((r) => r.warm))
-          : undefined;
+        const warmResources =
+          mode !== "cold" ? snapshot(log.filter((r) => r.warm)) : undefined;
         if (warmResources && !warmResources.tiles.count)
           raw.errors.push("No warm tile responses");
         if (!tiles.count) raw.errors.push("No tile responses");
         const summary = metrics(input, makeJob(origin), raw);
         if (round) {
+          if (args.proof) {
+            proofs.push({ name, input });
+            console.log("Rendered", name);
+            return;
+          }
           const result = {
             name,
             round,
@@ -325,12 +425,27 @@ try {
         await (await web)?.browser.close();
       }
     }
-    for (const h of selected) await trial(h, 0);
+    const ready: typeof selected = [];
+    for (const h of supported) {
+      try {
+        await trial(h, 0);
+        ready.push(h);
+      } catch (e) {
+        rows.push({
+          name,
+          round: 0,
+          harness: h.spec,
+          invalid: "Capture failed. " + String(e),
+        });
+        console.error(e);
+        process.exitCode = 1;
+      }
+    }
     cache.frozen = true;
     console.log("Frozen resources", cache.size);
     for (let round = 1; round <= repeat; round++) {
-      for (let i = 0; i < selected.length; i++) {
-        const h = selected[(round - 1 + i) % selected.length]!;
+      for (let i = 0; i < ready.length; i++) {
+        const h = ready[(round - 1 + i) % ready.length]!;
         try {
           await cache.replay((discarded) => trial(h, round, discarded));
         } catch (error) {
@@ -343,12 +458,16 @@ try {
   }
 } finally {
   server.close();
+  if (args.proof) writeFileSync(output + "/index.html", gallery(proofs));
   server.closeAllConnections();
-  writeFileSync(output + "/report.md", markdown(rows, network));
+  writeFileSync(output + "/report.md", markdown(rows, network, mode));
   writeFileSync(
     output + "/report.json",
     JSON.stringify(
       {
+        mode,
+        network,
+        proof: args.proof ?? false,
         host: {
           platform: platform(),
           arch: arch(),

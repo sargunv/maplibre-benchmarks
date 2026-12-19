@@ -1,10 +1,11 @@
-import type { metrics } from "./measure.ts";
+import type { metrics, snapshot } from "./measure.ts";
 import type { Harness } from "./protocol.ts";
 
 type Identity = { name: string; round: number; harness: Harness };
 type Result = Identity &
   (
     | { invalid: string }
+    | { skipped: string[] }
     | {
         summary: ReturnType<typeof metrics>;
         discarded: string[][];
@@ -14,6 +15,7 @@ type Result = Identity &
           pending: number;
           serveP95Ms: number | null;
         };
+        warmResources?: ReturnType<typeof snapshot>;
         trace: { environment: string };
       }
   );
@@ -23,9 +25,12 @@ const ms = (value: number | null | undefined) =>
 export function markdown(
   rows: Result[],
   network: { delayMs: number; mbps: number },
+  mode = "cold",
 ) {
   const lines = [
     "# MapLibre benchmark",
+    "",
+    "Mode · " + mode,
     "",
     `360 × 540 logical pixels · ${network.delayMs} ms added delay · ${network.mbps ? network.mbps + " Mbps shared" : "uncapped"}`,
     "",
@@ -39,14 +44,14 @@ export function markdown(
           "",
         ]
       : []),
-    "| Scenario | Round | SDK | Engine | Surface | First frame | SDK ready | Tiles served / cancelled / pending | Tile serve p95 |",
+    "| Scenario | Round | SDK | Engine | Surface | Pass | Simulated hits | Tiles served / cancelled / pending | Tile serve p95 |",
     "|---|---:|---|---|---|---:|---:|---:|---:|",
   ];
   const startup = [
     "",
     "## Map startup",
     "",
-    "Init runs from map creation to style assignment. Style, first frame, full frame and SDK ready are separate timestamps from style assignment. Total to full includes init. A dash means the event was unavailable before the actions. The second map only measures startup.",
+    "Init runs from map creation to style assignment. Style, first frame, full frame and SDK ready are separate timestamps from style assignment. Total to full includes init. A dash means the event was unavailable before the actions. A second map repeats the workload. In multi-map scenes, startup and action frame times use the first view. Ready waits for the initial set.",
     "",
     "| Scenario | Round | Harness | Map | Init | Style | First frame | Full frame | SDK ready | Total to full |",
     "|---|---:|---|---|---:|---:|---:|---:|---:|---:|",
@@ -55,15 +60,23 @@ export function markdown(
     "",
     "## Actions",
     "",
-    "| Scenario | Round | Harness | Action | Sent / planned | Next frame | p95 gap | Worst gap | Gaps >50 ms | 60 Hz slots with a frame |",
-    "|---|---:|---|---|---:|---:|---:|---:|---:|---:|",
+    "| Scenario | Round | Harness | Pass | Action | Sent / planned | Next frame | Switch to full | p95 gap | Worst gap | Gaps >50 ms | 60 Hz slots with a frame |",
+    "|---|---:|---|---|---|---:|---:|---:|---:|---:|---:|---:|",
   ];
-  const invalid: string[] = [];
+  const views: string[] = [];
+  const invalid: string[] = [],
+    skipped: string[] = [];
   const retries: string[] = [];
   const environments = new Set<string>();
   for (const r of rows) {
     const h = r.harness;
     const id = `| ${r.name} | ${r.round} | ${h.id}`;
+    if ("skipped" in r) {
+      skipped.push(
+        "- " + r.name + " · " + h.id + " requires " + r.skipped.join(", "),
+      );
+      continue;
+    }
     if ("invalid" in r) {
       invalid.push(`- ${r.name} · ${h.id} · round ${r.round} — ${r.invalid}`);
       continue;
@@ -73,34 +86,60 @@ export function markdown(
       retries.push(
         `- ${r.name} · ${h.id} · round ${r.round} — discarded ${r.discarded.length} incomplete attempt(s) and captured ${r.discarded.flat().length} extra resources before replay.`,
       );
-    lines.push(
-      `${id} ${h.version} | ${h.engine} ${h.engineVersion.slice(0, 16)} | ${h.surface} | ${ms(r.summary.firstFrameMs)} | ${ms(r.summary.readyMs)} | ${r.tiles.count} / ${r.tiles.cancelled} / ${r.tiles.pending} | ${ms(r.tiles.serveP95Ms)} |`,
-    );
-    for (const [label, s] of [
-      ["First", r.summary],
-      ["Second", r.summary.warm],
+    for (const [label, s, resources] of [
+      ["Cold", r.summary, r],
+      [mode === "cached" ? "Cached" : "Warm", r.summary.warm, r.warmResources],
     ] as const) {
-      if (s)
-        startup.push(
-          `${id} | ${label} | ${ms(s.initMs)} | ${ms(s.styleMs)} | ${ms(s.firstFrameMs)} | ${ms(s.fullFrameMs)} | ${ms(s.readyMs)} | ${ms(s.createToFullMs)} |`,
+      if (!s) continue;
+      const t = resources?.tiles;
+      if (t)
+        lines.push(
+          `${id} ${h.version} | ${h.engine} ${h.engineVersion.slice(0, 16)} | ${h.surface} | ${label} | ${label === "Cached" ? r.warmResources?.cached : "—"} | ${t.count} / ${t.cancelled} / ${t.pending} | ${ms(t.serveP95Ms)} |`,
         );
-    }
-    for (const [i, a] of r.summary.actions.entries()) {
-      const c = a.cadence;
-      actions.push(
-        `${id} | ${i + 1}. ${a.op} | ${a.updates} / ${a.planned} | ${ms(a.nextFrameMs)} | ${ms(c?.p95GapMs)} | ${ms(c?.longestGapMs)} | ${c?.over50ms ?? "—"} | ${c ? c.occupiedSlots + " / " + c.slots : "—"} |`,
+      const pass = `${id} | ${label}`;
+      startup.push(
+        `${pass} | ${ms(s.initMs)} | ${ms(s.styleMs)} | ${ms(s.firstFrameMs)} | ${ms(s.fullFrameMs)} | ${ms(s.readyMs)} | ${ms(s.createToFullMs)} |`,
       );
+      for (const [j, v] of s.views?.entries() ?? []) {
+        const surveys =
+          s.actions?.flatMap((a) => (a.perView?.[j] ? [a.perView[j]] : [])) ??
+          [];
+        views.push(
+          `${pass} | ${v.label} | ${ms(v.mountedMs)} | ${ms(v.lifetimeMs)} | ${ms(v.firstMs)} | ${ms(v.fullMs)} | ${v.frames} | ${surveys.map((g) => ms(g.p95GapMs) + " / " + ms(g.longestGapMs)).join(", ") || "—"} |`,
+        );
+      }
+      for (const [i, a] of s.actions?.entries() ?? []) {
+        const c = a.cadence;
+        actions.push(
+          `${pass} | ${i + 1}. ${a.op} | ${a.updates} / ${a.planned} | ${ms(a.nextFrameMs)} | ${ms(a.switchMs)} | ${ms(c?.p95GapMs)} | ${ms(c?.longestGapMs)} | ${c?.over50ms ?? "—"} | ${c ? c.occupiedSlots + " / " + c.slots : "—"} |`,
+        );
+      }
     }
   }
   return [
     ...lines,
     ...startup,
     ...actions,
+    ...(views.length
+      ? [
+          "",
+          "## Map lifetimes",
+          "",
+          "First and full are relative to mount. A missing full frame means the view was removed before it completed.",
+          "",
+          "| Scenario | Round | Harness | Pass | View | Mounted | Lifetime | First | Full | Frames | Survey p95 / worst gap |",
+          "|---|---:|---|---|---|---:|---:|---:|---:|---:|---|",
+          ...views,
+        ]
+      : []),
     ...(retries.length ? ["", "## Capture retries", "", ...retries] : []),
     "",
     "## Environments",
     "",
     ...environments,
+    ...(skipped.length
+      ? ["", "## Unsupported combinations", "", ...skipped]
+      : []),
     ...(invalid.length ? ["", "## Invalid trials", "", ...invalid] : []),
     "",
   ].join("\n");

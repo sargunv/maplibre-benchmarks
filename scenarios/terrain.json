@@ -1,0 +1,39 @@
+{
+  "protocol": 1,
+  "title": "Valais · North face",
+  "style": "https://tiles.openfreemap.org/styles/bright",
+  "scene": {
+    "kind": "terrain"
+  },
+  "initial": {
+    "lon": 7.6602,
+    "lat": 45.99,
+    "zoom": 12.25,
+    "bearing": 178,
+    "pitch": 56
+  },
+  "actions": [
+    {
+      "op": "pan",
+      "duration": 4200,
+      "to": {
+        "lon": 7.657,
+        "lat": 45.979,
+        "zoom": 13,
+        "bearing": 215,
+        "pitch": 60
+      }
+    },
+    {
+      "op": "pan",
+      "duration": 3600,
+      "to": {
+        "lon": 7.646,
+        "lat": 45.977,
+        "zoom": 12.8,
+        "bearing": 280,
+        "pitch": 55
+      }
+    }
+  ]
+}

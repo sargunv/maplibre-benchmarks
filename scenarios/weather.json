@@ -1,0 +1,39 @@
+{
+  "protocol": 1,
+  "title": "Oklahoma · Storm front",
+  "style": "https://tiles.openfreemap.org/styles/dark",
+  "scene": {
+    "kind": "weather",
+    "start": "2024-05-26T00:30:00Z",
+    "frames": 10,
+    "bounds": [-101, 31, -92, 41]
+  },
+  "initial": {
+    "lon": -96.55,
+    "lat": 35.75,
+    "zoom": 6.4,
+    "bearing": 0,
+    "pitch": 0
+  },
+  "actions": [
+    {
+      "op": "radar",
+      "duration": 3600
+    },
+    {
+      "op": "pan",
+      "duration": 2000,
+      "to": {
+        "lon": -96.5,
+        "lat": 36.25,
+        "zoom": 7.7,
+        "bearing": 0,
+        "pitch": 0
+      }
+    },
+    {
+      "op": "radar",
+      "duration": 3600
+    }
+  ]
+}

@@ -115,7 +115,9 @@ private suspend fun runMap(job: JSONObject, warm: Boolean): JSONObject {
   }
   pump(events.ready + 500)
   val start = events.now()
-  if (!warm)
+  val playback = !warm || job.optBoolean("repeatActions")
+  var radar = 0
+  if (playback)
     for (i in 0 until samples.length()) {
       val s = samples.getJSONObject(i)
       pump(start + s.getDouble("at"))
@@ -128,22 +130,40 @@ private suspend fun runMap(job: JSONObject, warm: Boolean): JSONObject {
       )
         continue
       sent.put(JSONObject().put("index", i).put("time", time))
+      if (s.has("camera")) move(s.getJSONObject("camera"))
       when {
-        s.has("camera") -> move(s.getJSONObject("camera"))
+        s.has("radar") -> {
+          map.discarding.setStyleLayerProperty("radar-$radar", "raster-opacity", "0")
+          radar = s.getInt("radar")
+          map.discarding.setStyleLayerProperty("radar-$radar", "raster-opacity", "0.84")
+        }
+        s.has("states") -> {
+          val states = s.getJSONArray("states")
+          for (k in 0 until states.length()) {
+            val item = states.getJSONObject(k)
+            map.discarding.setFeatureState(
+              FeatureStateSelector(
+                sourceId = "counties",
+                featureId = FeatureId.UintValue(item.getLong("id").toULong()),
+              ),
+              JSONObject().put("growth", item.getDouble("value")).toString(),
+            )
+          }
+        }
         s.has("opacity") ->
           map.discarding.setStyleLayerProperty(
             "observations",
             "circle-opacity",
             s.getDouble("opacity").toString(),
           )
-        else ->
+        s.has("data") ->
           map.discarding.setGeoJsonSourceData(
             "observations",
             JsonDocument.Text(s.getString("data")),
           )
       }
     }
-  if (!warm) pump(start + job.getDouble("duration") + 1000)
+  if (playback) pump(start + job.getDouble("duration") + 1000)
   val end = events.now()
   map.release().await()
   runtime.release().await()

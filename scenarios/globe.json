@@ -1,0 +1,61 @@
+{
+  "protocol": 1,
+  "title": "Atlantic · Landfall in Lisbon",
+  "style": "https://tiles.openfreemap.org/styles/liberty",
+  "scene": {
+    "kind": "globe"
+  },
+  "initial": {
+    "lon": -38,
+    "lat": 27,
+    "zoom": 0.25,
+    "bearing": 0,
+    "pitch": 0
+  },
+  "actions": [
+    {
+      "op": "pan",
+      "duration": 2000,
+      "to": {
+        "lon": -9.9,
+        "lat": 38.35,
+        "zoom": 1.25,
+        "bearing": 0,
+        "pitch": 0
+      }
+    },
+    {
+      "op": "pan",
+      "duration": 2200,
+      "to": {
+        "lon": -9.16,
+        "lat": 38.707,
+        "zoom": 5,
+        "bearing": 0,
+        "pitch": 0
+      }
+    },
+    {
+      "op": "pan",
+      "duration": 3900,
+      "to": {
+        "lon": -9.158,
+        "lat": 38.706,
+        "zoom": 11.8,
+        "bearing": 0,
+        "pitch": 25
+      }
+    },
+    {
+      "op": "pan",
+      "duration": 1900,
+      "to": {
+        "lon": -9.145,
+        "lat": 38.708,
+        "zoom": 13.4,
+        "bearing": 22,
+        "pitch": 38
+      }
+    }
+  ]
+}

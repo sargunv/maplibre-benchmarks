@@ -10,7 +10,7 @@ import { Cache, prepare, link } from "../src/resources.ts";
 import { webFile } from "../src/web.ts";
 
 const read = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
-const paris = scenario(read("scenarios/paris.json"));
+const paris = scenario(read("scenarios/legacy/paris.json"));
 const plan = compile(paris);
 const sampleJob = job({ ...plan, style: "http://localhost/style.json" });
 const valid = trace({
@@ -51,9 +51,11 @@ await test("every manifest and scenario conforms to the checked-in contract", ()
       assert.equal(item.surface, "view");
     }
   }
-  for (const path of globSync("scenarios/*.json")) {
+  for (const path of globSync("scenarios/**/*.json")) {
     const s = scenario(read(path));
-    const compiled = compile(s, [{}, {}]);
+    const compiled = compile(s, [{}, {}], (sample) => {
+      sample.camera = s.initial;
+    });
     assert.ok(
       compiled.samples.every(
         (s, i) => s.at > (compiled.samples[i - 1]?.at ?? -1),
@@ -69,7 +71,9 @@ await test("every manifest and scenario conforms to the checked-in contract", ()
     scenario({ ...paris, actions: [{ op: "unknown", duration: 100 }] }),
   );
   assert.throws(() => scenario({ ...paris, extra: "typo" }));
-  assert.throws(() => compile(scenario(read("scenarios/earthquakes.json"))));
+  assert.throws(() =>
+    compile(scenario(read("scenarios/legacy/earthquakes.json"))),
+  );
 });
 
 await test("desktop and browser manifests select the correct embedded renderer", () => {
@@ -159,7 +163,8 @@ await test("motion has identical endpoints, a zoom-out arc, and a single jump", 
   assert.ok(flight[101]!.camera!.zoom < paris.initial.zoom);
   assert.deepEqual(
     flight.at(-1)?.camera,
-    JSON.parse(readFileSync("scenarios/paris.json", "utf8")).actions[1].to,
+    JSON.parse(readFileSync("scenarios/legacy/paris.json", "utf8")).actions[1]
+      .to,
   );
   assert.equal(plan.samples.filter((s) => s.action === 2).length, 1);
   assert.equal(plan.samples.at(-1)?.at, 5600);
@@ -187,7 +192,7 @@ await test("measure action boundaries and count at most one callback per 60 Hz s
         {
           name: "paris",
           round: 1,
-          harness: harness(read("harnesses/gl-js/6.22.0/harness.json")),
+          harness: harness(read("harnesses/gl-js/6.23.0/harness.json")),
           summary: result,
           discarded: [],
           tiles: { count: 2, cancelled: 0, pending: 0, serveP95Ms: 8 },
@@ -245,7 +250,7 @@ await test("capture coalesces duplicate requests, rewrites every resource and fa
 });
 
 await test("declarative clients own only the observations overlay", async () => {
-  const input = scenario(read("scenarios/earthquakes.json"));
+  const input = scenario(read("scenarios/legacy/earthquakes.json"));
   const cache = new Cache(async (url) => ({
     body: Buffer.from(
       JSON.stringify(

@@ -1,0 +1,56 @@
+{
+  "protocol": 1,
+  "title": "Paris · Apartment search",
+  "style": "https://tiles.openfreemap.org/styles/positron",
+  "scene": {
+    "kind": "property",
+    "url": "https://geo-dvf.s3.sbg.io.cloud.ovh.net/latest/csv/2024/departements/75.csv.gz"
+  },
+  "initial": {
+    "lon": 2.37,
+    "lat": 48.861,
+    "zoom": 12.3,
+    "bearing": 0,
+    "pitch": 0
+  },
+  "actions": [
+    {
+      "op": "listings",
+      "duration": 950,
+      "ceiling": 1400000
+    },
+    {
+      "op": "pan",
+      "duration": 2400,
+      "to": {
+        "lon": 2.37,
+        "lat": 48.858,
+        "zoom": 14.6,
+        "bearing": 0,
+        "pitch": 0
+      }
+    },
+    {
+      "op": "listings",
+      "duration": 1100,
+      "ceiling": 500000
+    },
+    {
+      "op": "pan",
+      "duration": 2100,
+      "to": {
+        "lon": 2.372,
+        "lat": 48.858,
+        "zoom": 16,
+        "bearing": 0,
+        "pitch": 0
+      }
+    },
+    {
+      "op": "listings",
+      "duration": 1500,
+      "ceiling": 500000,
+      "select": true
+    }
+  ]
+}

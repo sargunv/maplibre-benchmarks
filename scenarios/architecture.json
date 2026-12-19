@@ -1,0 +1,39 @@
+{
+  "protocol": 1,
+  "title": "Midtown · Ambient light study",
+  "style": "https://tiles.openfreemap.org/styles/liberty",
+  "scene": {
+    "kind": "architecture"
+  },
+  "initial": {
+    "lon": -73.986,
+    "lat": 40.7478,
+    "zoom": 15.05,
+    "bearing": -25,
+    "pitch": 57
+  },
+  "actions": [
+    {
+      "op": "pan",
+      "duration": 3200,
+      "to": {
+        "lon": -73.9846,
+        "lat": 40.7506,
+        "zoom": 15.4,
+        "bearing": 28,
+        "pitch": 60
+      }
+    },
+    {
+      "op": "pan",
+      "duration": 3200,
+      "to": {
+        "lon": -73.9793,
+        "lat": 40.7525,
+        "zoom": 15.2,
+        "bearing": 94,
+        "pitch": 54
+      }
+    }
+  ]
+}

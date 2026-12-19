@@ -71,6 +71,7 @@ for (const { path, spec } of apps) {
         JSON.stringify({
           ...plan,
           style: origin + "/style.json",
+          repeatActions: true,
           warmStyle: origin + "/warm/style.json",
         }),
       );
@@ -124,7 +125,7 @@ for (const { path, spec } of apps) {
       assert.ok(pass.styled !== undefined && pass.styled <= pass.frames[0]!);
       assert.ok(pass.full !== undefined && pass.frames.includes(pass.full));
     }
-    assert.deepEqual(t.warm.sent, []);
+    assert.equal(t.warm.sent.at(-1)?.index, plan.samples.length - 1);
     assert.equal(t.sent.at(-1)?.index, plan.samples.length - 1);
     assert.ok(t.frames.some((ms) => ms >= t.start));
     if (spec.webTarget && id.startsWith("flutter"))

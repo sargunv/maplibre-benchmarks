@@ -15,7 +15,7 @@
   NSDictionary *_job;
   NSMutableArray *_frames, *_sent, *_errors;
   double _epoch, _ready, _start;
-  NSUInteger _index;
+  NSUInteger _index, _radar;
   CADisplayLink *_clock;
   NSNumber *_styled, *_full;
   double _initMs;
@@ -82,6 +82,7 @@
   _styled = nil;
   _full = nil;
   _index = 0;
+  _radar = 0;
   _frames = [NSMutableArray array];
   _errors = [NSMutableArray array];
   _sent = [NSMutableArray array];
@@ -135,7 +136,7 @@
   double time = [self now];
   if (time < _ready + 500) return;
   if (!_start) _start = time;
-  if (_cold) {
+  if (_cold && ![_job[@"repeatActions"] boolValue]) {
     [self finish];
     return;
   }
@@ -152,15 +153,25 @@
     )
       continue;
     [_sent addObject:@{@"index" : @(index), @"time" : @([self now])}];
-    if (s[@"camera"])
-      [self move:s[@"camera"]];
-    else if (s[@"opacity"]) {
+    if (s[@"camera"]) [self move:s[@"camera"]];
+    if (s[@"radar"]) {
+      MLNRasterStyleLayer *previous = (MLNRasterStyleLayer *)[_map.style
+        layerWithIdentifier:[NSString stringWithFormat:@"radar-%lu",
+                                                       (unsigned long)_radar]];
+      _radar = [s[@"radar"] unsignedIntegerValue];
+      MLNRasterStyleLayer *next = (MLNRasterStyleLayer *)[_map.style
+        layerWithIdentifier:[NSString stringWithFormat:@"radar-%lu",
+                                                       (unsigned long)_radar]];
+      if (!previous || !next) [_errors addObject:@"Missing radar layer"];
+      previous.rasterOpacity = [NSExpression expressionForConstantValue:@0];
+      next.rasterOpacity = [NSExpression expressionForConstantValue:@0.84];
+    } else if (s[@"opacity"]) {
       MLNCircleStyleLayer *layer =
         (MLNCircleStyleLayer *)[_map.style layerWithIdentifier:@"observations"];
       if (!layer) [_errors addObject:@"Missing observations layer"];
       layer.circleOpacity =
         [NSExpression expressionForConstantValue:s[@"opacity"]];
-    } else {
+    } else if (s[@"data"]) {
       MLNShapeSource *source =
         (MLNShapeSource *)[_map.style sourceWithIdentifier:@"observations"];
       NSData *data = [s[@"data"] dataUsingEncoding:NSUTF8StringEncoding];

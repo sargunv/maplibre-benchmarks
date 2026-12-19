@@ -9,5 +9,12 @@
     ".work/benchmodern-macos/build/macos/Build/Products/Release/benchmodern.app/Contents/MacOS/benchmodern"
   ],
   "surface": "view",
-  "protocol": 1
+  "protocol": 1,
+  "capabilities": [
+    "camera",
+    "geojson",
+    "extrusion",
+    "cluster",
+    "image-sequence"
+  ]
 }

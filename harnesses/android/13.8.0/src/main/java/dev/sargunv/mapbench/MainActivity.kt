@@ -117,6 +117,7 @@ class MainActivity : Activity() {
     var styled: Double? = null
     var full: Double? = null
     var next = 0
+    var radar = 0
     fun finish() {
       if (current !== view) return
       val body =
@@ -158,7 +159,7 @@ class MainActivity : Activity() {
       move(map, job.getJSONObject("initial"))
       fun tick() {
         if (current !== view) return
-        if (cold != null) return finish()
+        if (cold != null && !job.optBoolean("repeatActions")) return finish()
         val elapsed = now() - start
         while (next < samples.length()) {
           val s = samples.getJSONObject(next)
@@ -172,12 +173,19 @@ class MainActivity : Activity() {
           )
             continue
           sent.put(JSONObject().put("index", index).put("time", now()))
+          if (s.has("camera")) move(map, s.getJSONObject("camera"))
           when {
-            s.has("camera") -> move(map, s.getJSONObject("camera"))
+            s.has("radar") -> {
+              requireNotNull(map.style?.getLayer("radar-$radar"))
+                .setProperties(PropertyFactory.rasterOpacity(0f))
+              radar = s.getInt("radar")
+              requireNotNull(map.style?.getLayer("radar-$radar"))
+                .setProperties(PropertyFactory.rasterOpacity(0.84f))
+            }
             s.has("opacity") ->
               requireNotNull(map.style?.getLayer("observations"))
                 .setProperties(PropertyFactory.circleOpacity(s.getDouble("opacity").toFloat()))
-            else ->
+            s.has("data") ->
               requireNotNull(map.style?.getSourceAs<GeoJsonSource>("observations"))
                 .setGeoJson(s.getString("data"))
           }

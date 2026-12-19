@@ -152,7 +152,7 @@ class _TrialState extends State<Trial> {
     final List samples = widget.job['samples'];
     int index = 0;
     final pending = <Future<void>>[];
-    while (mounted && !widget.warm) {
+    while (mounted && (!widget.warm || widget.job['repeatActions'] == true)) {
       final elapsed = now - start;
       while (index < samples.length && samples[index]['at'] <= elapsed) {
         final i = index++;

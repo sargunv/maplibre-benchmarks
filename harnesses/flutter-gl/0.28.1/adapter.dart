@@ -9,6 +9,7 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 const sdk = 'flutter-gl';
 
 class Adapter {
+  int radar = 0;
   late MapLibreMapController map;
   CameraPosition camera(Map c) => CameraPosition(
     target: LatLng(c['lat'].toDouble(), c['lon'].toDouble()),
@@ -40,9 +41,14 @@ class Adapter {
       await map.moveCamera(
         CameraUpdate.newCameraPosition(camera(step['camera'])),
       );
-    } else if (step['data'] != null) {
+    }
+    if (step['data'] != null) {
       await map.setGeoJsonSource('observations', jsonDecode(step['data']));
-    } else {
+    } else if (step['radar'] != null) {
+      await map.setLayerProperties('radar-$radar', RasterLayerProperties(rasterOpacity: 0.0));
+      radar = step['radar'];
+      await map.setLayerProperties('radar-$radar', RasterLayerProperties(rasterOpacity: 0.84));
+    } else if (step['opacity'] != null) {
       await map.setLayerProperties(
         'observations',
         CircleLayerProperties(circleOpacity: step['opacity']),

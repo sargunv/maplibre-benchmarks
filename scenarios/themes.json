@@ -1,0 +1,44 @@
+{
+  "protocol": 1,
+  "title": "Lausanne · Street to aerial",
+  "style": "https://tiles.openfreemap.org/styles/positron",
+  "scene": {
+    "kind": "themes",
+    "dark": "https://tiles.openfreemap.org/styles/dark"
+  },
+  "initial": {
+    "lon": 6.629,
+    "lat": 46.513,
+    "zoom": 13.4,
+    "bearing": 0,
+    "pitch": 0
+  },
+  "actions": [
+    {
+      "op": "switch",
+      "duration": 2100,
+      "theme": "night"
+    },
+    {
+      "op": "pan",
+      "duration": 1800,
+      "to": {
+        "lon": 6.623,
+        "lat": 46.509,
+        "zoom": 14.2,
+        "bearing": 30,
+        "pitch": 20
+      }
+    },
+    {
+      "op": "switch",
+      "duration": 2500,
+      "theme": "aerial"
+    },
+    {
+      "op": "switch",
+      "duration": 2200,
+      "theme": "day"
+    }
+  ]
+}

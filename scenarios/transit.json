@@ -1,0 +1,33 @@
+{
+  "protocol": 1,
+  "title": "Boston · In service",
+  "style": "https://tiles.openfreemap.org/styles/dark",
+  "scene": {
+    "kind": "transit",
+    "url": "https://cdn.mbta.com/realtime/VehiclePositions.json"
+  },
+  "initial": {
+    "lon": -71.071,
+    "lat": 42.353,
+    "zoom": 11.45,
+    "bearing": 0,
+    "pitch": 0
+  },
+  "actions": [
+    {
+      "op": "vehicles",
+      "duration": 8000
+    },
+    {
+      "op": "pan",
+      "duration": 2200,
+      "to": {
+        "lon": -71.063,
+        "lat": 42.354,
+        "zoom": 13.7,
+        "bearing": 0,
+        "pitch": 0
+      }
+    }
+  ]
+}
