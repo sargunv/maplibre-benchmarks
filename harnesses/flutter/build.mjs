@@ -105,15 +105,38 @@ if (classic && mobile) {
 }
 flutter("analyze", "--no-pub", "lib");
 if (platform === "web") {
-  copyFileSync(
-    resolve("harnesses/flutter/index.html"),
-    resolve(cwd, "web/index.html"),
+  write(
+    "web/index.html",
+    readFileSync(resolve("harnesses/flutter/index.html"), "utf8").replace(
+      "{{plugin}}",
+      sdk,
+    ),
   );
   copyFileSync(
     resolve("node_modules/pmtiles/dist/pmtiles.js"),
     resolve(cwd, "web/pmtiles.js"),
   );
-  flutter("build", "web", "--release", "--no-pub", "--no-web-resources-cdn");
+  // Flutter emits both Dart targets in one build. Only offer the selected
+  // target to the loader so a Wasm run can never fall back to JavaScript.
+  write(
+    "web/flutter_bootstrap.js",
+    `{{flutter_js}}
+{{flutter_build_config}}
+const target = "dart2" + new URLSearchParams(location.search).get("target");
+_flutter.buildConfig.builds = _flutter.buildConfig.builds.filter(
+  (build) => build.compileTarget === target,
+);
+_flutter.loader.load();
+`,
+  );
+  flutter(
+    "build",
+    "web",
+    "--wasm",
+    "--release",
+    "--no-pub",
+    "--no-web-resources-cdn",
+  );
 } else if (platform === "linux" || platform === "windows") {
   flutter("build", platform, "--no-pub", "--release");
 } else if (platform === "android") {

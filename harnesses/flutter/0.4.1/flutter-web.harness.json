@@ -5,6 +5,7 @@
   "sdk": "Flutter maplibre",
   "version": "0.4.1",
   "platform": "web",
+  "webTarget": "js",
   "webRoot": ".work/benchmodern-web/build/web",
   "surface": "view",
   "protocol": 1

@@ -1,6 +1,7 @@
 import 'dart:js_interop';
 
-String get environment => 'web';
+String get environment =>
+    const bool.fromEnvironment('dart.tool.dart2wasm') ? 'web Wasm' : 'web JS';
 String? get jobUrl => Uri.base.queryParameters['job'];
 Uri pollUrl(String sdk) => throw StateError('Missing web job URL');
 

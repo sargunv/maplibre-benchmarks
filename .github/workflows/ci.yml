@@ -15,9 +15,20 @@ jobs:
           sudo apt-get install -y libgtk-3-dev libepoxy-dev libegl-mesa0 libgl1-mesa-dri libvulkan-dev mesa-vulkan-drivers ninja-build xvfb
           mise -E flutter install
           mise run hosts -- desktop
-      - run: xvfb-run -a mise x -- node test/linux.ts
+      - run: xvfb-run -a mise x -- node test/hosts.ts linux
         env:
           LIBGL_ALWAYS_SOFTWARE: "true"
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - run: mise -E flutter install
+      - run: mise run hosts -- web
+      - run: mise run browser
+      - run: mise x -- node test/hosts.ts web
   wrappers:
     if: github.event_name == 'workflow_dispatch'
     strategy:

@@ -1,21 +1,21 @@
-import { chromium } from "playwright";
-
 import { drive } from "../../../src/drive.ts";
 import { job, type Trace, type Camera } from "../../../src/protocol.ts";
+import { openWebPage } from "../../../src/web.ts";
 
 const url = process.argv[2]!;
 const plan = job(await (await fetch(url)).json());
-const browser = await chromium.launch({
-  channel: "chromium",
-  headless: !process.env.HEADED,
-});
+const errors: string[] = [];
+const { browser, page } = await openWebPage(
+  undefined,
+  "gl-js",
+  plan,
+  url,
+  (error) => {
+    errors.push(error.message);
+    console.error(error);
+  },
+);
 try {
-  const page = await browser.newPage({
-    viewport: { width: plan.width, height: plan.height },
-    deviceScaleFactor: 1,
-  });
-  page.on("pageerror", (err) => console.error(err));
-  await page.goto(new URL("/gl/", url).href);
   await page.addScriptTag({
     content: "globalThis.drive = " + drive.toString(),
   });
@@ -70,6 +70,7 @@ try {
     map.remove();
     return trace;
   }, plan);
+  trace.errors.push(...errors);
   console.log(JSON.stringify(trace));
 } finally {
   await browser.close();

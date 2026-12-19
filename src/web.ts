@@ -1,9 +1,15 @@
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { extname, resolve, sep } from "node:path";
 
-import { chromium, type Browser } from "playwright";
+import { chromium } from "playwright";
 
-import type { Job } from "./protocol.ts";
+import type { Harness, Job } from "./protocol.ts";
+
+// Documents and GL JS workers must agree on isolation for threaded Wasm.
+const isolation = {
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Embedder-Policy": "require-corp",
+};
 
 export function webFile(root: string, relative: string) {
   const dir = realpathSync(root);
@@ -19,14 +25,15 @@ export function webFile(root: string, relative: string) {
 
 // App assets are build products, separate from the shaped map resource link.
 // Keep the page and worker requests on the same origin as the controller.
-export async function openWebApp(
-  root: string,
+export async function openWebPage(
+  root: string | undefined,
   id: string,
   plan: Job,
   url: string,
   fail: (error: Error) => void,
-): Promise<Browser> {
-  if (!existsSync(resolve(root, "index.html")))
+  target?: Harness["webTarget"],
+) {
+  if (root && !existsSync(resolve(root, "index.html")))
     throw Error("Missing web build in " + root);
   const browser = await chromium.launch({
     channel: "chromium",
@@ -51,29 +58,41 @@ export async function openWebApp(
       try {
         if (request.origin !== origin)
           throw Error("External request from " + id + ": " + request.href);
-        if (!request.pathname.startsWith(prefix)) return await route.continue();
+        if (request.pathname === "/gl/")
+          return await route.fulfill({
+            contentType: "text/html",
+            headers: isolation,
+            body: '<!DOCTYPE html><link rel="stylesheet" href="maplibre-gl.css"><body style="margin:0"><div id="map" style="height:100vh"></div>',
+          });
+        if (/^\/gl\/maplibre-gl[\w-]*\.(mjs|css)$/.test(request.pathname))
+          return await route.fulfill({
+            path: "node_modules/maplibre-gl/dist/" + request.pathname.slice(4),
+            contentType: request.pathname.endsWith(".css")
+              ? "text/css"
+              : "text/javascript",
+            headers: isolation,
+          });
+        if (!root || !request.pathname.startsWith(prefix))
+          return await route.continue();
         const path = webFile(root, request.pathname.slice(prefix.length));
-        if (!existsSync(path)) throw Error("Missing app asset " + path);
         await route.fulfill({
           path,
           contentType:
             extname(path) === ".wasm" ? "application/wasm" : undefined,
-          headers: id.startsWith("compose-")
-            ? {
-                "Cross-Origin-Opener-Policy": "same-origin",
-                "Cross-Origin-Embedder-Policy": "require-corp",
-              }
-            : {},
+          headers: isolation,
         });
       } catch (error) {
         fail(error instanceof Error ? error : Error(String(error)));
         await route.abort().catch(() => {});
       }
     });
-    await page.goto(origin + prefix + "?job=" + encodeURIComponent(url), {
+    const params = new URLSearchParams({ job: url });
+    if (target) params.set("target", target);
+    const path = root ? prefix + "?" + params.toString() : "/gl/";
+    await page.goto(origin + path, {
       waitUntil: "domcontentloaded",
     });
-    return browser;
+    return { browser, page };
   } catch (error) {
     await browser.close();
     throw error;

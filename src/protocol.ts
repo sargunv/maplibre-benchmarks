@@ -66,6 +66,7 @@ export type Harness = {
     | "web";
   launch?: string[];
   webRoot?: string;
+  webTarget?: "js" | "wasm";
   appId?: string;
   sdkOverlay?: boolean;
 };
@@ -90,6 +91,7 @@ export function harness(value: unknown): Harness {
     throw Error(spec.id + " must declare one transport");
   if (
     (spec.webRoot && spec.platform !== "web") ||
+    (spec.webTarget && !spec.webRoot) ||
     (spec.launch &&
       !["desktop", "linux", "macos", "windows"].includes(
         spec.platform ?? "",

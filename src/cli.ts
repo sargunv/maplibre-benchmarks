@@ -15,7 +15,7 @@ import { metrics, snapshot, type RequestTiming } from "./measure.ts";
 import { harness, job, scenario, trace, type Trace } from "./protocol.ts";
 import { markdown } from "./report.ts";
 import { Cache, link, prepare } from "./resources.ts";
-import { openWebApp } from "./web.ts";
+import { openWebPage } from "./web.ts";
 
 const { values: args } = parseArgs({
   options: {
@@ -157,25 +157,6 @@ try {
         job({ ...plan, style: url + token + "/style.json" });
       handle = async (req, res) => {
         const path = new URL(req.url!, origin).pathname;
-        if (path.startsWith("/gl/")) {
-          if (path === "/gl/") {
-            res.setHeader("Content-Type", "text/html");
-            res.end(
-              '<!DOCTYPE html><link rel="stylesheet" href="maplibre-gl.css"><body style="margin:0"><div id="map" style="height:100vh"></div>',
-            );
-            return;
-          }
-          if (/^\/gl\/maplibre-gl[\w-]*\.(mjs|css)$/.test(path)) {
-            res.setHeader(
-              "Content-Type",
-              path.endsWith(".css") ? "text/css" : "text/javascript",
-            );
-            res.end(
-              readFileSync("node_modules/maplibre-gl/dist/" + path.slice(4)),
-            );
-            return;
-          }
-        }
         if (path.startsWith("/next/")) {
           if (
             spec.command ||
@@ -285,13 +266,14 @@ try {
           });
         }
       }
-      const browser = spec.webRoot
-        ? openWebApp(
+      const web = spec.webRoot
+        ? openWebPage(
             expand(spec.webRoot),
             spec.id,
             makeJob(origin),
             url,
             done.reject,
+            spec.webTarget,
           ).catch((error: unknown) => {
             done.reject(error);
           })
@@ -324,7 +306,7 @@ try {
         clearTimeout(timeout);
         child?.kill();
         handle = undefined;
-        await (await browser)?.close();
+        await (await web)?.browser.close();
       }
     }
     for (const h of selected) await trial(h, 0);

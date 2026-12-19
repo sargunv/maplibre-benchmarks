@@ -60,9 +60,9 @@ it can. Run on a quiet machine with fixed power and display settings.
 | react-native-android, react-native-ios        | MapLibre React Native 11.5.2     | Native Android 13.6.1, iOS 6.31.0 | Android, iOS                          |
 | flutter-android, flutter-ios                  | Flutter maplibre 0.4.1           | Native at 8e144d0e                | Android, iOS                          |
 | flutter-windows, flutter-macos, flutter-linux | Flutter maplibre 0.4.1           | Native at 8e144d0e                | Windows, macOS, Linux                 |
-| flutter-web                                   | Flutter maplibre 0.4.1           | GL JS 6.22.0                      | Chromium                              |
+| flutter-web, flutter-web-wasm                 | Flutter maplibre 0.4.1           | GL JS 6.22.0                      | Dart JS and Wasm in Chromium          |
 | flutter-gl-android, flutter-gl-ios            | Flutter maplibre_gl 0.28.1       | Native Android 13.7.1, iOS 7.0.0  | Android, iOS                          |
-| flutter-gl-web                                | Flutter maplibre_gl 0.28.1       | GL JS 6.22.0                      | Chromium                              |
+| flutter-gl-web, flutter-gl-web-wasm           | Flutter maplibre_gl 0.28.1       | GL JS 6.22.0                      | Dart JS and Wasm in Chromium          |
 | ffi-node                                      | Native FFI TypeScript 0.202612.5 | mln-rs at 7c072e8c                | Offscreen GPU                         |
 | ffi-python                                    | Native FFI Python 0.202612.5     | mln-rs at 7c072e8c                | Offscreen GPU                         |
 | ffi-kotlin                                    | Native FFI Kotlin/JVM 0.202612.5 | mln-rs at 7c072e8c                | Offscreen GPU                         |
@@ -88,12 +88,14 @@ app assets locally and blocks external requests.
 mise -E flutter install
 mise run browser
 mise run hosts -- web
-mise run bench -- --scenario all --harness 'gl-js,compose-web-js,compose-web-wasm,flutter-web,flutter-gl-web'
+mise run bench -- --scenario all --harness 'gl-js,compose-web-js,compose-web-wasm,flutter-web,flutter-web-wasm,flutter-gl-web,flutter-gl-web-wasm'
 ```
 
 Append `compose`, `flutter` or `flutter-gl` to the hosts command to build one
-SDK. Both Flutter apps preload the suite's GL JS version. Compose runs mln-rs in
-both builds. React Native 11.5.2 supports Android and iOS only.
+SDK. Both Flutter plugins preload the suite's GL JS version. The `-wasm`
+variants run the Dart app as WebAssembly with Skwasm. The other Flutter web
+variants use JavaScript with CanvasKit. Compose runs mln-rs in both builds.
+React Native 11.5.2 supports Android and iOS only.
 
 ### Desktop windows
 
@@ -206,10 +208,10 @@ instructions.
 `mise run test` checks TypeScript and runs the offline tests. `mise run check`
 runs formatting and static analysis. `mise run fix` applies fixes.
 `mise run schema` regenerates the JSON schemas from TypeSpec. CI checks the
-contract and builds the desktop and native mobile runners. The Linux desktop
-smoke test checks map callbacks under Xvfb with an offline point layer. Run CI
-manually from GitHub Actions to build all eight mobile wrapper variants too.
-Live map downloads stay out of CI.
+contract and builds the desktop and native mobile runners. Smoke tests check the
+six web wrappers in Chromium and both Linux desktop apps under Xvfb with an
+offline point layer. Run CI manually from GitHub Actions to build all eight
+mobile wrapper variants too. Live map downloads stay out of CI.
 
 ## License and data
 

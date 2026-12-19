@@ -91,13 +91,17 @@ await test("desktop and browser manifests select the correct embedded renderer",
     ["flutter-linux", "flutter-android"],
     ["flutter-web", "gl-js"],
     ["flutter-gl-web", "gl-js"],
+    ["flutter-web-wasm", "gl-js"],
+    ["flutter-gl-web-wasm", "gl-js"],
   ] as const) {
     const spec = get(id);
     assert.equal(spec.engine, get(reference).engine);
     assert.equal(spec.engineVersion, get(reference).engineVersion);
     assert.equal(spec.surface, "view");
-    if (id.includes("-web")) assert.ok(spec.webRoot);
-    else assert.ok(spec.launch?.length);
+    if (id.includes("-web")) {
+      assert.ok(spec.webRoot);
+      assert.equal(spec.webTarget, id.endsWith("-wasm") ? "wasm" : "js");
+    } else assert.ok(spec.launch?.length);
   }
   const app = get("flutter-web");
   assert.throws(() => harness({ ...app, launch: ["also-launch"] }));

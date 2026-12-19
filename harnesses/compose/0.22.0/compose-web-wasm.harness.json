@@ -5,6 +5,7 @@
   "sdk": "MapLibre Compose",
   "version": "0.22.0",
   "platform": "web",
+  "webTarget": "wasm",
   "webRoot": "$dir/hosts/build/dist/wasmJs/productionExecutable",
   "sdkOverlay": true,
   "surface": "view",

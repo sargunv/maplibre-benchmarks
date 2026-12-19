@@ -11,7 +11,7 @@
       import * as gl from "/gl/maplibre-gl.mjs";
       // maplibre_gl lacks Dart render callbacks. Subscribe to the map created
       // by the plugin. Its own code still drives the camera and style.
-      if (location.pathname.includes("flutter-gl")) {
+      if ("{{plugin}}" === "flutter-gl") {
         class ObservedMap extends gl.Map {
           constructor(options) {
             super(options);

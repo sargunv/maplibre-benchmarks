@@ -1,4 +1,4 @@
-// Exercise real renderer callbacks under Xvfb without live data or benchmark output.
+// Exercise real renderer callbacks without live data or benchmark output.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import { dirname } from "node:path";
 
 import { compile, harness, trace, type Trace } from "../src/protocol.ts";
+import { openWebPage } from "../src/web.ts";
 
 const initial = { lon: 2.35, lat: 48.85, bearing: 0, pitch: 0, zoom: 10 };
 const plan = compile({
@@ -32,12 +33,23 @@ const style = {
     },
   ],
 };
-for (const id of ["compose-desktop", "flutter-linux"]) {
-  const [path] = globSync("harnesses/*/*/" + id + ".harness.json");
-  const spec = harness(JSON.parse(readFileSync(path!, "utf8")));
-  const [cmd, ...args] = spec.launch!.map((p) =>
-    p.replace("$dir", dirname(path!)).replace("$arch", process.arch),
+const target = process.argv[2];
+assert.ok(target === "web" || target === "linux");
+const apps = globSync("harnesses/*/*/*harness.json")
+  .map((path) => ({
+    path,
+    spec: harness(JSON.parse(readFileSync(path, "utf8"))),
+  }))
+  .filter(
+    ({ spec }) =>
+      spec.platform === target ||
+      (target === "linux" && spec.platform === "desktop"),
   );
+assert.ok(apps.length > 0);
+for (const { path, spec } of apps) {
+  const { id } = spec;
+  const expand = (p: string) =>
+    p.replace("$dir", dirname(path)).replace("$arch", process.arch);
   const result = Promise.withResolvers<Trace>();
   const server = createServer((req, res) => {
     if (req.url === "/trace" && req.method === "POST") {
@@ -68,16 +80,31 @@ for (const id of ["compose-desktop", "flutter-linux"]) {
   assert.ok(address && typeof address !== "string");
   const origin = "http://127.0.0.1:" + address.port;
   const url = origin + "/job";
-  const child = spawn(cmd!, [...args, url], {
-    stdio: "inherit",
-    env: {
-      ...process.env,
-      ...(id === "compose-desktop" && { EGL_PLATFORM: "surfaceless" }),
-      BENCH_JOB: url,
-    },
-  });
-  child.on("error", result.reject);
-  child.on("exit", (code) => result.reject(Error(id + " exited with " + code)));
+  const web = spec.webRoot
+    ? openWebPage(
+        expand(spec.webRoot),
+        id,
+        { ...plan, style: origin + "/style.json" },
+        url,
+        result.reject,
+        spec.webTarget,
+      ).catch((error: unknown) => result.reject(error))
+    : undefined;
+  const cmd = spec.launch?.map(expand);
+  const child =
+    cmd &&
+    spawn(cmd[0]!, [...cmd.slice(1), url], {
+      stdio: "inherit",
+      env: {
+        ...process.env,
+        ...(id === "compose-desktop" && { EGL_PLATFORM: "surfaceless" }),
+        BENCH_JOB: url,
+      },
+    });
+  child?.on("error", result.reject);
+  child?.on("exit", (code) =>
+    result.reject(Error(id + " exited with " + code)),
+  );
   const timer = setTimeout(
     () => result.reject(Error(id + " timed out")),
     60000,
@@ -87,10 +114,18 @@ for (const id of ["compose-desktop", "flutter-linux"]) {
     assert.deepEqual(t.errors, []);
     assert.equal(t.sent.at(-1)?.index, plan.samples.length - 1);
     assert.ok(t.frames.some((ms) => ms >= t.start));
-    console.log(id, "rendered the offline job");
+    if (spec.webTarget && id.startsWith("flutter"))
+      assert.ok(
+        t.environment.startsWith(
+          spec.webTarget === "wasm" ? "web Wasm" : "web JS",
+        ),
+        t.environment,
+      );
+    console.log(id, "rendered the offline job", t.environment);
   } finally {
     clearTimeout(timer);
-    child.kill();
+    child?.kill();
+    await (await web)?.browser.close();
     server.close();
     server.closeAllConnections();
   }

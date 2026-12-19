@@ -82,6 +82,18 @@
         "webRoot": {
             "type": "string"
         },
+        "webTarget": {
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "js"
+                },
+                {
+                    "type": "string",
+                    "const": "wasm"
+                }
+            ]
+        },
         "appId": {
             "type": "string"
         },

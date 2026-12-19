@@ -78,8 +78,10 @@ seconds to finish.
   `macos` or `linux` for a host-specific build.
 - `webRoot` names a production build directory containing `index.html`. Set
   `platform` to `web`. Chromium receives the job URL in the `job` query
-  parameter. App assets load from the controller origin outside the simulated
-  network. Service workers and external requests are blocked.
+  parameter. Set `webTarget` to `js` or `wasm` to pass the build choice in
+  `target`. App assets load from the controller origin outside the simulated
+  network. All browser drivers use the same request interception, cross-origin
+  isolation and viewport. Service workers and external requests are blocked.
 - Mobile companions poll `GET /next/<id>` until it returns a job instead of 204.
 
 Desktop, web and mobile apps POST their trace to `trace` relative to the job's
@@ -150,10 +152,12 @@ untouched. Event delivery across these boundaries contributes latency. UI
 refresh ticks only pace commands and never count as rendered map frames.
 
 On web, both Flutter plugins use the same local GL JS module as the standalone
-driver. For `maplibre_gl` the [page](../harnesses/flutter/index.html) subscribes
-to the plugin map's render and load events and forwards them to Dart. The plugin
-still handles all camera and style updates. Compose's JS and Wasm builds use the
-same Kotlin event collector as its native and JVM targets.
+driver. The loader selects exactly one Dart build so a Wasm trial cannot fall
+back to JavaScript. For `maplibre_gl` the
+[page](../harnesses/flutter/index.html) subscribes to the plugin map's render
+and load events and forwards them to Dart. The plugin still handles all camera
+and style updates. Compose's JS and Wasm builds use the same Kotlin event
+collector as its native and JVM targets.
 
 Compose embeds
 [FFI 0.202612.5](https://github.com/maplibre/maplibre-native-ffi/tree/v0.202612.5/third_party)

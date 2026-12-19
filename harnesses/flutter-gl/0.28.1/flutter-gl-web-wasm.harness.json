@@ -1,0 +1,12 @@
+{
+  "id": "flutter-gl-web-wasm",
+  "engine": "maplibre-gl-js",
+  "engineVersion": "6.22.0",
+  "sdk": "Flutter maplibre_gl",
+  "version": "0.28.1",
+  "platform": "web",
+  "webTarget": "wasm",
+  "webRoot": ".work/benchclassic-web/build/web",
+  "surface": "view",
+  "protocol": 1
+}

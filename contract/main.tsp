@@ -71,6 +71,7 @@ model Dispatch {
   platform?: "android" | "ios" | "desktop" | "windows" | "linux" | "macos" | "web";
   @minItems(1) launch?: string[];
   webRoot?: string;
+  webTarget?: "js" | "wasm";
   appId?: string;
   sdkOverlay?: boolean;
 }
