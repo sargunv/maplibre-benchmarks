@@ -7,6 +7,7 @@ type Result = Identity &
     | { invalid: string }
     | {
         summary: ReturnType<typeof metrics>;
+        discarded: string[][];
         tiles: {
           count: number;
           cancelled: number;
@@ -41,6 +42,7 @@ export function markdown(
     "|---|---:|---|---|---:|---:|---:|---:|---:|---:|",
   ];
   const invalid: string[] = [];
+  const retries: string[] = [];
   const environments = new Set<string>();
   for (const r of rows) {
     const h = r.harness;
@@ -50,6 +52,10 @@ export function markdown(
       continue;
     }
     environments.add(`- ${h.id} — ${r.trace.environment}`);
+    if (r.discarded.length)
+      retries.push(
+        `- ${r.name} · ${h.id} · round ${r.round} — discarded ${r.discarded.length} incomplete attempt(s) and captured ${r.discarded.flat().length} extra resources before replay.`,
+      );
     lines.push(
       `${id} ${h.version} | ${h.engine} ${h.engineVersion.slice(0, 16)} | ${h.surface} | ${ms(r.summary.firstFrameMs)} | ${ms(r.summary.readyMs)} | ${r.tiles.count} / ${r.tiles.cancelled} / ${r.tiles.pending} | ${ms(r.tiles.serveP95Ms)} |`,
     );
@@ -63,6 +69,7 @@ export function markdown(
   return [
     ...lines,
     ...actions,
+    ...(retries.length ? ["", "## Capture retries", "", ...retries] : []),
     "",
     "## Environments",
     "",

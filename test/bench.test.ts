@@ -85,6 +85,7 @@ await test("measure action boundaries and count at most one callback per 60 Hz s
           round: 1,
           harness: harness(read("harnesses/gl-js/6.22.0/harness.json")),
           summary: result,
+          discarded: [],
           tiles: { count: 2, cancelled: 0, pending: 0, serveP95Ms: 8 },
           trace: valid,
         },
@@ -169,4 +170,46 @@ await test("pending and cancelled transfers cannot change a finished trial", () 
     pending: 1,
     serveP95Ms: 25,
   });
+});
+
+await test("a missed resource downloads only between trials and retries are bounded", async () => {
+  let active = false;
+  const downloads: string[] = [];
+  const cache = new Cache(async (url) => {
+    assert.equal(active, false);
+    downloads.push(url);
+    return {
+      body: Buffer.alloc(1),
+      type: "application/octet-stream",
+      status: 200,
+    };
+  });
+  cache.frozen = true;
+  let attempts = 0;
+  await cache.replay(async (discarded) => {
+    active = true;
+    attempts++;
+    try {
+      await cache.get("glyph");
+      assert.deepEqual(discarded, [["glyph"]]);
+    } finally {
+      active = false;
+    }
+  });
+  assert.equal(attempts, 2);
+  assert.deepEqual(downloads, ["glyph"]);
+  assert.equal(cache.frozen, true);
+  await assert.rejects(
+    cache.replay(async (discarded) => {
+      await cache.get("tile-" + discarded.length);
+    }),
+    /Outside capture: tile-2/,
+  );
+  assert.deepEqual(downloads, ["glyph", "tile-0", "tile-1"]);
+  await assert.rejects(
+    cache.replay(async () => {
+      throw Error("SDK failed");
+    }),
+    /SDK failed/,
+  );
 });

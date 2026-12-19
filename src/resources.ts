@@ -39,6 +39,7 @@ async function download(url: string): Promise<Asset> {
 }
 export class Cache {
   private files = new Map<string, Promise<Asset>>();
+  private misses = new Set<string>();
   frozen = false;
   get size() {
     return this.files.size;
@@ -50,7 +51,10 @@ export class Cache {
   async get(url: string) {
     let result = this.files.get(url);
     if (!result) {
-      if (this.frozen) throw Error("Outside capture: " + url);
+      if (this.frozen) {
+        this.misses.add(url);
+        throw Error("Outside capture: " + url);
+      }
       result = this.load(url);
       this.files.set(url, result);
     }
@@ -58,6 +62,28 @@ export class Cache {
   }
   async settle() {
     await Promise.all(this.files.values());
+  }
+  // An SDK can discover a new glyph or tile if a different frame wins
+  // a race. Only fetch after the entire failed attempt has shut down.
+  async replay(attempt: (discarded: string[][]) => Promise<void>) {
+    if (!this.frozen) throw Error("Capture is still active");
+    const discarded: string[][] = [];
+    for (;;) {
+      this.misses.clear();
+      try {
+        await attempt(discarded);
+        return;
+      } catch (error) {
+        if (!this.misses.size || discarded.length === 2) throw error;
+        const missing = [...this.misses];
+        discarded.push(missing);
+        // Keep the ordinary request path frozen even during repair.
+        for (const url of missing) {
+          const asset = await this.load(url);
+          this.files.set(url, Promise.resolve(asset));
+        }
+      }
+    }
   }
   async json<T>(url: string): Promise<T> {
     return JSON.parse((await this.get(url)).body.toString());

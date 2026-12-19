@@ -91,9 +91,12 @@ try {
     async function trial(
       { spec, dir }: (typeof selected)[number],
       round: number,
+      discarded: string[][] = [],
     ) {
       const label = [name, spec.id, round || "capture"].join("/");
-      console.log(label);
+      console.log(
+        label + (discarded.length ? " retry " + discarded.length : ""),
+      );
       const token = "/" + randomUUID();
       const done = Promise.withResolvers<Trace>();
       const timeout = setTimeout(
@@ -225,6 +228,7 @@ try {
             name,
             round,
             harness: spec,
+            discarded,
             network,
             viewport: [plan.width, plan.height],
             resources: cache.size,
@@ -249,7 +253,7 @@ try {
       for (let i = 0; i < selected.length; i++) {
         const h = selected[(round - 1 + i) % selected.length]!;
         try {
-          await trial(h, round);
+          await cache.replay((discarded) => trial(h, round, discarded));
         } catch (error) {
           rows.push({ name, round, harness: h.spec, invalid: String(error) });
           console.error(error);

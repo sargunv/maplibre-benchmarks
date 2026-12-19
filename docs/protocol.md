@@ -41,10 +41,12 @@ prepares the feed once and transfers the job before starting the clock.
 2. Run each selected harness once without shaping. Cache the union of actual
    requests by upstream URL. Concurrent requests for a resource share a
    download. A failed capture stops the comparison.
-3. Freeze the in-memory cache. A new URL is a failed trial. No measured resource
-   request can fall back to the upstream network. This can catch a transient
-   tile or glyph that a fast camera pass skipped during discovery. Run the
-   comparison again if capture was incomplete.
+3. Freeze the in-memory cache. A new URL invalidates the attempt. No measured
+   resource request can fall back to the upstream network. This can catch a
+   transient tile or glyph that a fast camera pass skipped during discovery.
+   After that attempt ends, the runner fetches just the missing URLs and retries
+   with a fresh map, at most twice. The report lists discarded attempts. Only a
+   complete frozen replay contributes metrics.
 4. Replay serially, rotating the first harness each round. Delay every style,
    tile, sprite and glyph response by `--delay`, then reserve its payload on one
    shared FIFO link. Transfer time is decoded bytes × 8 / (Mbps × 1000)
