@@ -16,19 +16,20 @@ mise trust
 mise install
 mise run bench -- --list
 mise run browser
-mise run bench -- --scenario paris --harness gl-js,ffi-node
+mise run bench -- --scenario paris --harness 'gl-js,ffi-node'
 ```
 
 In PowerShell, quote comma-separated arguments. The default runs Paris on GL JS.
 The browser task installs Playwright's Chromium. Set `HEADED=1` to see the map.
 
-To add both direct mln-rs APIs, build the release driver once. This example runs
-three rounds in rotating order and adds 35 ms of delay to each map resource
-response with a shared 12 Mbps download budget.
+Build the direct mln-rs driver and Kotlin/JVM app once. This example runs three
+rounds in rotating order and adds 35 ms of delay to each map resource response
+with a shared 12 Mbps download budget.
 
 ```sh
 mise run desktop
-mise run bench -- --scenario all --harness 'gl-js,ffi-python,ffi-node,mln-c,mln-rust' --repeat 3 --delay 35 --mbps 12
+mise run jvm
+mise run bench -- --scenario all --harness 'gl-js,ffi-python,ffi-node,ffi-kotlin,mln-c,mln-rust' --repeat 3 --delay 35 --mbps 12
 ```
 
 Open `results/<timestamp>/report.md` for the comparison. The adjacent
@@ -54,6 +55,7 @@ it can. Run on a quiet machine with fixed power and display settings.
 | ios        | iOS 7.1.0                        | MapLibre Native    | iOS MLNMapView      |
 | ffi-node   | Native FFI TypeScript 0.202612.5 | mln-rs at 7c072e8c | Offscreen GPU       |
 | ffi-python | Native FFI Python 0.202612.5     | mln-rs at 7c072e8c | Offscreen GPU       |
+| ffi-kotlin | Native FFI Kotlin/JVM 0.202612.5 | mln-rs at 7c072e8c | Offscreen GPU       |
 | mln-c      | C ABI 0.0.26                     | mln-rs 0.0.26      | Offscreen GPU       |
 | mln-rust   | Rust runtime 0.0.26              | mln-rs 0.0.26      | Offscreen GPU       |
 

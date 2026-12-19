@@ -25,6 +25,9 @@ jobs:
           install_args: core:java
       - run: ./gradlew assembleRelease
         working-directory: harnesses/android/13.8.0
+      - run:
+          ./harnesses/android/13.8.0/gradlew -p harnesses/ffi-kotlin/0.202612.5
+          installDist
   ios:
     runs-on: macos-26
     steps:

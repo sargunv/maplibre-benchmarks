@@ -45,6 +45,10 @@ run = "cargo build --release --locked"
 [tasks.browser]
 run = "pnpm exec playwright install chromium --no-shell"
 
+[tasks.jvm]
+run = "./harnesses/android/13.8.0/gradlew -p harnesses/ffi-kotlin/0.202612.5 installDist"
+run_windows = "harnesses\\android\\13.8.0\\gradlew.bat -p harnesses/ffi-kotlin/0.202612.5 installDist"
+
 [tasks.test]
 run = ["pnpm run typecheck", "pnpm test"]
 

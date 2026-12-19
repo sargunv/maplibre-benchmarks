@@ -22,6 +22,11 @@ const manifest = metadata.packages.find(
   (p) => p.name === "mln-rs-c",
 )!.manifest_path;
 const include = join(dirname(manifest), "include");
+// Mise installs clang and clang-tidy in separate conda environments.
+// Point the analyzer at the compiler's own builtin headers.
+const resourceDir = execFileSync("clang", ["-print-resource-dir"], {
+  encoding: "utf8",
+}).trim();
 execFileSync(
   "clang-tidy",
   [
@@ -29,6 +34,8 @@ execFileSync(
     ...(process.argv.includes("--fix") ? ["--fix"] : []),
     "--",
     "-std=c2x",
+    "-resource-dir",
+    resourceDir,
     "-DMLN_STATIC",
     "-isystem",
     include,

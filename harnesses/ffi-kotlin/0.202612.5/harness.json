@@ -1,0 +1,16 @@
+{
+  "id": "ffi-kotlin",
+  "engine": "mln-rs",
+  "engineVersion": "7c072e8ce2137bcd3f74143bd044ee8569207009",
+  "sdk": "maplibre-native-ffi (Kotlin/JVM)",
+  "version": "0.202612.5",
+  "surface": "offscreen",
+  "protocol": 1,
+  "command": [
+    "java",
+    "--enable-native-access=ALL-UNNAMED",
+    "-cp",
+    "$dir/build/install/ffi-kotlin/lib/*",
+    "BenchKt"
+  ]
+}
