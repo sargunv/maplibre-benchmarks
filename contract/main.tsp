@@ -68,4 +68,7 @@ model Dispatch {
   protocol: 1;
   surface: "view" | "offscreen";
   command?: string[];
+  platform?: "android" | "ios";
+  appId?: string;
+  sdkOverlay?: boolean;
 }

@@ -56,6 +56,9 @@ export type Harness = {
   surface: "view" | "offscreen";
   protocol: 1;
   command?: string[];
+  platform?: "android" | "ios";
+  appId?: string;
+  sdkOverlay?: boolean;
 };
 
 const ajv = new Ajv2020({ formats: { uri: /^https?:\/\// } });

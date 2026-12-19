@@ -1,0 +1,11 @@
+{
+  "id": "flutter-ios",
+  "engine": "maplibre-native",
+  "engineVersion": "8e144d0eca082e8350335b2172a6dfdc939b9cef",
+  "sdk": "Flutter maplibre",
+  "version": "0.4.1",
+  "platform": "ios",
+  "appId": "dev.sargunv.mapbench.benchmodern",
+  "surface": "view",
+  "protocol": 1
+}

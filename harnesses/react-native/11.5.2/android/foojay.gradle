@@ -1,0 +1,8 @@
+// React Native 0.85 requests a resolver that uses a removed Gradle API.
+beforeSettings { settings ->
+  settings.pluginManagement.resolutionStrategy.eachPlugin {
+    if (requested.id.id == "org.gradle.toolchains.foojay-resolver-convention") {
+      useVersion("1.0.0")
+    }
+  }
+}

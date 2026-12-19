@@ -1,0 +1,11 @@
+{
+  "id": "flutter-gl-android",
+  "engine": "maplibre-native",
+  "engineVersion": "android-v13.7.1",
+  "sdk": "Flutter maplibre_gl",
+  "version": "0.28.1",
+  "platform": "android",
+  "appId": "dev.sargunv.mapbench.benchclassic",
+  "surface": "view",
+  "protocol": 1
+}

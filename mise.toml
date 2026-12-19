@@ -55,6 +55,10 @@ run = ["pnpm run typecheck", "pnpm test"]
 [tasks.bench]
 run = "node src/cli.ts"
 
+[tasks.mobile]
+description = "Build one SDK or all five and optionally install on a device"
+run = "node src/mobile.ts"
+
 [tasks.android]
 dir = "harnesses/android/13.8.0"
 run = "./gradlew assembleRelease"

@@ -1,5 +1,7 @@
 {
   "id": "android",
+  "platform": "android",
+  "appId": "dev.sargunv.mapbench",
   "engine": "maplibre-native",
   "engineVersion": "android-v13.8.0",
   "sdk": "Android",

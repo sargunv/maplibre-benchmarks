@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -9,7 +9,7 @@ import {
 } from "node:http";
 import { platform, arch, release, cpus } from "node:os";
 import { dirname } from "node:path";
-import { parseArgs } from "node:util";
+import { parseArgs, promisify } from "node:util";
 
 import { metrics, snapshot, type RequestTiming } from "./measure.ts";
 import { harness, job, scenario, trace, type Trace } from "./protocol.ts";
@@ -26,10 +26,12 @@ const { values: args } = parseArgs({
     mbps: { type: "string", default: "0" },
     port: { type: "string", default: "7357" },
     host: { type: "string", default: "127.0.0.1" },
+    android: { type: "string" },
+    ios: { type: "string" },
   },
 });
 const read = (file: string): unknown => JSON.parse(readFileSync(file, "utf8"));
-const catalog = globSync("harnesses/**/*harness.json").map((file) => ({
+const catalog = globSync("harnesses/*/*/*harness.json").map((file) => ({
   dir: dirname(file),
   spec: harness(read(file)),
 }));
@@ -98,6 +100,37 @@ try {
         label + (discarded.length ? " retry " + discarded.length : ""),
       );
       const token = "/" + randomUUID();
+      // Start before publishing the job so a previous instance can't claim it.
+      if (spec.appId && spec.platform === "android" && args.android) {
+        await promisify(execFile)(
+          "adb",
+          [
+            "-s",
+            args.android,
+            "shell",
+            "am",
+            "start",
+            "-S",
+            "-W",
+            "-n",
+            spec.appId + "/.MainActivity",
+          ],
+          { timeout: 30000 },
+        );
+      }
+      if (spec.appId && spec.platform === "ios" && args.ios) {
+        await promisify(execFile)(
+          "xcrun",
+          [
+            "simctl",
+            "launch",
+            "--terminate-running-process",
+            args.ios,
+            spec.appId,
+          ],
+          { timeout: 30000 },
+        );
+      }
       const done = Promise.withResolvers<Trace>();
       const timeout = setTimeout(
         () => done.reject(Error(label + " timeout")),
@@ -136,6 +169,7 @@ try {
             return;
           }
           claimed = true;
+          console.log("Claimed", spec.id);
           res.end(JSON.stringify(makeJob("http://" + req.headers.host)));
           return;
         }
@@ -179,6 +213,7 @@ try {
           const asset = await file(
             resource,
             "http://" + req.headers.host + token,
+            spec.sdkOverlay,
           );
           if (res.destroyed) return;
           await send(asset.body.length);

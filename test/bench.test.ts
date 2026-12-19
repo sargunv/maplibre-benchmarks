@@ -23,11 +23,32 @@ const valid = trace({
 });
 
 await test("every manifest and scenario conforms to the checked-in contract", () => {
-  const ids = globSync("harnesses/**/*harness.json").map(
+  const ids = globSync("harnesses/*/*/*harness.json").map(
     (file) => harness(read(file)).id,
   );
   assert.equal(new Set(ids).size, ids.length);
-  assert.ok(ids.length >= 7);
+  for (const platform of ["android", "ios"]) {
+    const apps = new Set<string>();
+    for (const sdk of [
+      "compose",
+      "flutter",
+      "flutter-gl",
+      "react-native",
+      platform,
+    ]) {
+      const id = sdk === platform ? platform : sdk + "-" + platform;
+      assert.ok(ids.includes(id), id);
+      const file = globSync("harnesses/" + sdk + "/*/*harness.json").find(
+        (path) => harness(read(path)).id === id,
+      )!;
+      const item = harness(read(file));
+      assert.equal(item.platform, platform);
+      assert.ok(item.appId && !apps.has(item.appId));
+      apps.add(item.appId);
+      assert.ok(item.engineVersion);
+      assert.equal(item.surface, "view");
+    }
+  }
   for (const path of globSync("scenarios/*.json")) {
     const s = scenario(read(path));
     const compiled = compile(s, [{}, {}]);
@@ -138,6 +159,42 @@ await test("capture coalesces duplicate requests, rewrites every resource and fa
   await file(tile, "http://localhost/second");
   await assert.rejects(cache.get(host + "/v/5/8/13.pbf"), /Outside capture/);
   assert.equal(urls.length, 5);
+});
+
+await test("declarative clients own only the observations overlay", async () => {
+  const input = scenario(read("scenarios/earthquakes.json"));
+  const cache = new Cache(async (url) => ({
+    body: Buffer.from(
+      JSON.stringify(
+        url === input.style
+          ? {
+              version: 8,
+              sources: {},
+              layers: [{ id: "base", type: "background" }],
+              sprite: "https://tiles.openfreemap.org/atlas",
+              glyphs:
+                "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+            }
+          : {
+              features: [
+                { geometry: { type: "Point", coordinates: [1, 2, 3] } },
+              ],
+            },
+      ),
+    ),
+    type: "application/json",
+    status: 200,
+  }));
+  const { file, plan } = await prepare(input, cache);
+  const style = async (overlay: boolean) =>
+    (await file("/style.json", "http://localhost", overlay)).body.toString();
+  const native = await style(false);
+  assert.match(native, /"circle-radius":4/);
+  const wrapper = await style(true);
+  assert.doesNotMatch(wrapper, /observations/);
+  assert.match(wrapper, /"id":"base"/);
+  assert.match(plan.samples[0]!.data!, /"coordinates":\[1,2\]/);
+  assert.equal(await style(false), native);
 });
 
 await test("latency and a shared transfer budget delay concurrent responses", async () => {

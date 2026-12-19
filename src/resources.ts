@@ -144,25 +144,32 @@ export async function prepare(input: Scenario, cache: Cache) {
           },
         });
     }
-    style.sources.observations = {
-      type: "geojson",
-      data: { type: "FeatureCollection", features: [] },
-    };
-    style.layers.push({
-      type: "circle",
-      id: "observations",
-      source: "observations",
-      paint: {
-        "circle-color": "#e64a19",
-        "circle-radius": 4,
-        "circle-opacity": 1,
-      },
-    });
+    if (
+      style.sources.observations ||
+      style.layers.some((l) => l.id === "observations")
+    )
+      throw Error("Base style already uses the observations ID");
   }
   const plan = compile(input, features);
-  function file(path: string, base: string) {
+  function file(path: string, base: string, sdkOverlay = false) {
     if (path === "/style.json") {
       const copy = structuredClone(style);
+      if (!sdkOverlay && input.points) {
+        copy.sources.observations = {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+        };
+        copy.layers.push({
+          type: "circle",
+          id: "observations",
+          source: "observations",
+          paint: {
+            "circle-color": "#e64a19",
+            "circle-radius": 4,
+            "circle-opacity": 1,
+          },
+        });
+      }
       if (typeof copy.sprite !== "string") throw Error("Expected sprite URL");
       copy.sprite = base + copy.sprite;
       copy.glyphs = base + copy.glyphs;

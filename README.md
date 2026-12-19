@@ -48,16 +48,20 @@ it can. Run on a quiet machine with fixed power and display settings.
 
 ## Harnesses
 
-| ID         | SDK                              | Underlying engine  | Target              |
-| ---------- | -------------------------------- | ------------------ | ------------------- |
-| gl-js      | maplibre-gl 6.22.0               | GL JS              | Chromium WebGL view |
-| android    | Android 13.8.0                   | MapLibre Native    | Android MapView     |
-| ios        | iOS 7.1.0                        | MapLibre Native    | iOS MLNMapView      |
-| ffi-node   | Native FFI TypeScript 0.202612.5 | mln-rs at 7c072e8c | Offscreen GPU       |
-| ffi-python | Native FFI Python 0.202612.5     | mln-rs at 7c072e8c | Offscreen GPU       |
-| ffi-kotlin | Native FFI Kotlin/JVM 0.202612.5 | mln-rs at 7c072e8c | Offscreen GPU       |
-| mln-c      | C ABI 0.0.26                     | mln-rs 0.0.26      | Offscreen GPU       |
-| mln-rust   | Rust runtime 0.0.26              | mln-rs 0.0.26      | Offscreen GPU       |
+| ID                                     | SDK                              | Underlying engine                 | Target              |
+| -------------------------------------- | -------------------------------- | --------------------------------- | ------------------- |
+| gl-js                                  | maplibre-gl 6.22.0               | GL JS                             | Chromium WebGL view |
+| android                                | Android 13.8.0                   | MapLibre Native                   | Android MapView     |
+| ios                                    | iOS 7.1.0                        | MapLibre Native                   | iOS MLNMapView      |
+| compose-android, compose-ios           | MapLibre Compose 0.22.0          | mln-rs at 7c072e8c                | Android, iOS        |
+| react-native-android, react-native-ios | MapLibre React Native 11.5.2     | Native Android 13.6.1, iOS 6.31.0 | Android, iOS        |
+| flutter-android, flutter-ios           | Flutter maplibre 0.4.1           | Native at 8e144d0e                | Android, iOS        |
+| flutter-gl-android, flutter-gl-ios     | Flutter maplibre_gl 0.28.1       | Native Android 13.7.1, iOS 7.0.0  | Android, iOS        |
+| ffi-node                               | Native FFI TypeScript 0.202612.5 | mln-rs at 7c072e8c                | Offscreen GPU       |
+| ffi-python                             | Native FFI Python 0.202612.5     | mln-rs at 7c072e8c                | Offscreen GPU       |
+| ffi-kotlin                             | Native FFI Kotlin/JVM 0.202612.5 | mln-rs at 7c072e8c                | Offscreen GPU       |
+| mln-c                                  | C ABI 0.0.26                     | mln-rs 0.0.26                     | Offscreen GPU       |
+| mln-rust                               | Rust runtime 0.0.26              | mln-rs 0.0.26                     | Offscreen GPU       |
 
 The
 [FFI release](https://github.com/maplibre/maplibre-native-ffi/tree/v0.202612.5/third_party)
@@ -70,9 +74,52 @@ Day-one releases may take a day to enter the suite.
 
 ### Mobile
 
-Build and open the app once, leave it in the foreground, then include its ID in
-the same command as other harnesses. The app polls for work and creates a new
-map for each capture and measured trial. No SDK or tile server key is needed.
+Run all five apps in turn on one emulator or simulator. Each gets a fresh
+process for capture and each replay. The controller launches apps with `adb` or
+`xcrun simctl`. Keep the screen awake and unlocked. No API key is needed.
+
+Install the optional toolchains once for the wrapper apps. The React Native
+profile supplies JDK 21 and macOS Ruby. The Flutter profile supplies Flutter
+3.50.3 and JDK 21. Use the default profile again to run the commands below.
+
+```sh
+mise -E react install
+mise -E flutter install
+```
+
+For **Android**, set `ANDROID_HOME`, put platform-tools on PATH and install SDK
+platforms 36 and 37.2, build tools 36.0.0, NDK 28.2.13676358 and CMake 3.22.1.
+Gradle may install additional SDK components. Use an x86_64 or arm64 emulator
+and replace `emulator-5554` with its serial from `adb devices`.
+
+```sh
+mise run mobile -- android all emulator-5554
+mise run bench -- --android emulator-5554 --scenario all --harness 'android,compose-android,react-native-android,flutter-android,flutter-gl-android'
+```
+
+For **iOS**, use Apple silicon and Xcode with a booted simulator. Set
+`DEVELOPER_DIR` to your Xcode installation's `Contents/Developer` directory if
+necessary. Replace `booted` with a UDID from `xcrun simctl list devices` when
+several simulators are running.
+
+```sh
+mise run mobile -- ios all booted
+mise run bench -- --ios booted --scenario all --harness 'ios,compose-ios,react-native-ios,flutter-ios,flutter-gl-ios'
+```
+
+**Flutter runs in debug mode on the iOS simulator.** Use these trials for
+functional checks. They cannot establish release performance against the other
+iOS apps. The Android apps and the other iOS apps use release builds. Android
+uses a local debug signing key. Simulator and emulator timing depends on the
+host GPU and load.
+
+Replace `all` in the build command with `native`, `compose`, `react-native`,
+`flutter` or `flutter-gl` to build just one app. Omit the device argument to
+build without installing. The wrapper apps use port 7357 at `10.0.2.2` on
+Android or `127.0.0.1` on iOS. With no device switch on the benchmark command,
+leave the selected app open in the foreground to poll for jobs.
+
+#### Standalone native apps
 
 - **Android** requires Android SDK 36 and `ANDROID_HOME`. Run
   `mise run android`. Install the release APK from
@@ -82,11 +129,12 @@ map for each capture and measured trial. No SDK or tile server key is needed.
 - **iOS** requires macOS and Xcode. Run `mise run ios`, open the generated
   `harnesses/ios/7.1.0/MapLibreBench.xcodeproj` and run the release scheme on a
   simulator. It uses `http://127.0.0.1:7357`.
-- **Physical devices** need a reachable controller. Pass `--host` with the
-  computer's LAN address and optionally `--port`. Set the matching HTTP origin
-  using the Android launch intent's `origin` string or the iOS scheme's
-  `BENCH_ORIGIN` environment variable. Only use a trusted network. The
-  controller defaults to loopback and has no authentication.
+- **Physical devices** running these standalone native apps need a reachable
+  controller. Pass `--host` with the computer's LAN address and optionally
+  `--port`. Set the matching HTTP origin using the Android launch intent's
+  `origin` string or the iOS scheme's `BENCH_ORIGIN` environment variable. Only
+  use a trusted network. The controller defaults to loopback and has no
+  authentication.
 
 ```sh
 mise run bench -- --scenario tokyo --harness 'android,ios'
@@ -112,8 +160,9 @@ instructions.
 `mise run test` checks TypeScript and runs the offline tests. `mise run check`
 runs formatting and static analysis. `mise run fix` applies fixes.
 `mise run schema` regenerates the JSON schemas from TypeSpec. CI checks the
-contract and builds the desktop and mobile runners. Live map downloads stay out
-of CI.
+contract and builds the desktop and native mobile runners. Run CI manually from
+GitHub Actions to build all eight wrapper variants too. Live map downloads stay
+out of CI.
 
 ## License and data
 

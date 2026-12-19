@@ -31,6 +31,14 @@ export function markdown(
     "",
     "Times are in milliseconds. Compare matching devices and surfaces. Frame callbacks are a proxy for what appeared on screen. The JSON report includes raw timestamps and resource timings.",
     "",
+    ...(rows.some(
+      (r) => "trace" in r && r.trace.environment.includes("Flutter debug"),
+    )
+      ? [
+          "**Flutter debug builds are for functional checks only.** Compare release builds for performance.",
+          "",
+        ]
+      : []),
     "| Scenario | Round | SDK | Engine | Surface | First frame | Load | Tiles served / cancelled / pending | Tile serve p95 |",
     "|---|---:|---|---|---|---:|---:|---:|---:|",
   ];

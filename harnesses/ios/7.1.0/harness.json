@@ -1,5 +1,7 @@
 {
   "id": "ios",
+  "platform": "ios",
+  "appId": "dev.sargunv.mapbench",
   "engine": "maplibre-native",
   "engineVersion": "ios-v7.1.0",
   "sdk": "iOS",

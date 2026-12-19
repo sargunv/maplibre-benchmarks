@@ -39,6 +39,24 @@
             "items": {
                 "type": "string"
             }
+        },
+        "platform": {
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "android"
+                },
+                {
+                    "type": "string",
+                    "const": "ios"
+                }
+            ]
+        },
+        "appId": {
+            "type": "string"
+        },
+        "sdkOverlay": {
+            "type": "boolean"
         }
     },
     "required": [

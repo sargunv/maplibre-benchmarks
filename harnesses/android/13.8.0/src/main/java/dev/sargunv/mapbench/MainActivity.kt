@@ -11,13 +11,13 @@ import android.widget.TextView
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
-import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
@@ -89,12 +89,17 @@ class MainActivity : Activity() {
 
   private fun runTrial(job: JSONObject) {
     require(job.getInt("protocol") == 1)
-    val view = MapView(this, MapLibreMapOptions.createFromAttributes(this).pixelRatio(1f))
+    val view = MapView(this)
+    val density = resources.displayMetrics.density
     current = view
     status.text = ""
     root.addView(
       view,
-      FrameLayout.LayoutParams(job.getInt("width"), job.getInt("height"), Gravity.CENTER),
+      FrameLayout.LayoutParams(
+        (job.getInt("width") * density).roundToInt(),
+        (job.getInt("height") * density).roundToInt(),
+        Gravity.CENTER,
+      ),
     )
     view.onCreate(null)
     view.onStart()
@@ -123,7 +128,7 @@ class MainActivity : Activity() {
           .put("errors", errors)
           .put(
             "environment",
-            "Android ${Build.VERSION.RELEASE} ${Build.MODEL} ${view.display?.refreshRate} Hz",
+            "Android ${Build.VERSION.RELEASE} ${Build.MODEL} ${density}x ${view.display?.refreshRate} Hz",
           )
           .toString()
       current = null

@@ -14,3 +14,12 @@ mise.local.toml
 .ruff_cache/
 .vite/
 dist/
+.kotlin/
+.cxx/
+.bundle/
+.dart_tool/
+.flutter-plugins-dependencies
+Pods/
+.xcode.env*
+*.jsbundle
+PrivacyInfo.xcprivacy

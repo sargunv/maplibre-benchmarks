@@ -1,0 +1,12 @@
+{
+  "id": "react-native-android",
+  "engine": "maplibre-native",
+  "engineVersion": "android-v13.6.1",
+  "sdk": "MapLibre React Native",
+  "version": "11.5.2",
+  "platform": "android",
+  "appId": "dev.sargunv.mapbench.react",
+  "sdkOverlay": true,
+  "surface": "view",
+  "protocol": 1
+}

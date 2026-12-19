@@ -1,0 +1,3 @@
+nodeLinker: hoisted
+allowBuilds:
+  hermes-compiler: true

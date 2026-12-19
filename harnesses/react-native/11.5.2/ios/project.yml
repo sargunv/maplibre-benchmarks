@@ -1,0 +1,19 @@
+name: MapBench
+options:
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  MapBench:
+    type: application
+    platform: iOS
+    sources: [Host.swift, main.jsbundle]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: dev.sargunv.mapbench.react
+      INFOPLIST_FILE: ../../../ios/7.1.0/Info.plist
+      SWIFT_VERSION: "5.0"
+      OTHER_LDFLAGS: "$(inherited) -ObjC -lc++"
+schemes:
+  MapBench:
+    build:
+      targets:
+        MapBench: all

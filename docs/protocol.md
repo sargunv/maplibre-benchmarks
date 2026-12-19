@@ -4,7 +4,8 @@
 controller validates each manifest, scenario, generated job and returned trace.
 Camera angles are degrees, with clockwise bearing from north and pitch from
 vertical. Times and durations use milliseconds. The logical viewport is 360
-× 540. Android and desktop use scale 1. iOS uses its display scale.
+× 540. Desktop uses scale 1. Mobile views use the device's display density. Use
+a portrait screen that fits the entire viewport.
 
 ## Author a workload
 
@@ -71,6 +72,14 @@ selects a companion app. Poll `GET /next/<id>` until it returns a job instead of
 204, then POST the JSON trace to `trace` relative to the job's style URL. A
 trial has its action duration plus 90 seconds to finish.
 
+Mobile manifests specify `platform` and `appId`. The optional `--android` serial
+and `--ios` simulator UDID select which installed app to launch for each trial.
+The controller accepts no job claims while it switches apps. Compose and React
+Native set `sdkOverlay` because their declarative APIs own the observations
+source and layer. They add a radius-4, #e64a19 circle above the base style and
+drive its opacity and GeoJSON from the same samples. Other clients receive that
+layer in the local style document.
+
 Create a fresh map, set the initial camera, start a monotonic clock immediately
 before setting the style and record render callbacks after style load. Record
 the first map load completion, wait 500 ms and record the actual sequence start.
@@ -84,8 +93,10 @@ errors even when some frames rendered.
 
 - **First frame** measures style assignment to the first post-style render
   callback. It can contain partial geometry. **Load** ends at the SDK's initial
-  map load callback. Neither includes app startup, device creation, scenario
-  download or GPU target setup.
+  map load callback. Compose uses its first fully rendered frame after style
+  load. App startup and job download precede the clock. In wrappers that take a
+  style at construction, the clock includes view creation and graphics setup. In
+  the standalone native apps it starts at style assignment.
 - **Next frame** measures the first command of an action to the following render
   event in that window, including the tail for the last action. A missing event
   yields null. This is a responsiveness proxy. It cannot identify the particular
@@ -112,3 +123,22 @@ errors even when some frames rendered.
 No synthetic overall score is computed. Repeat on the same host and inspect
 individual rounds, including their order, before drawing conclusions. Results
 from different runs can use different upstream styles and data.
+
+## Mobile measurement details
+
+React Native 0.85.3 reports both partial and fully rendered map callbacks to
+JavaScript. Compose collects map events in Kotlin. Flutter `maplibre` reports
+render events to Dart. Flutter `maplibre_gl` exposes no Dart frame event in
+0.28.1. The [build script](../harnesses/flutter/build.mjs) copies the locked
+plugin into the generated app and forwards native frame and load callbacks
+through a Flutter MethodChannel. It leaves the package cache untouched. Event
+delivery across these boundaries contributes latency. UI refresh ticks only pace
+commands and never count as rendered map frames.
+
+Compose embeds
+[FFI 0.202612.5](https://github.com/maplibre/maplibre-native-ffi/tree/v0.202612.5/third_party)
+and Flutter `maplibre` embeds
+[FFI 0.202611.0](https://github.com/maplibre/maplibre-native-ffi/tree/v0.202611.0/third_party).
+These releases use different renderers. SDK comparisons include the renderer,
+graphics backend and integration costs together. Check the report's engine
+revision, surface and environment before interpreting gaps.

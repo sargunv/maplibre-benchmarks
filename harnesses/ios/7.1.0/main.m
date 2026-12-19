@@ -1,12 +1,16 @@
 @import UIKit;
 @import MapLibre;
 
-@interface BenchDelegate
-    : UIResponder <UIApplicationDelegate, MLNMapViewDelegate>
+@interface BenchDelegate : UIResponder <UIApplicationDelegate>
+@end
+@implementation BenchDelegate
+@end
+
+@interface BenchScene : UIResponder <UIWindowSceneDelegate, MLNMapViewDelegate>
 @property(nonatomic, strong) UIWindow *window;
 @end
 
-@implementation BenchDelegate {
+@implementation BenchScene {
   MLNMapView *_map;
   NSDictionary *_job;
   NSMutableArray *_frames, *_sent, *_errors;
@@ -16,16 +20,16 @@
   BOOL _styled;
 }
 
-- (BOOL)application:(UIApplication *)application
-  didFinishLaunchingWithOptions:(NSDictionary *)options {
-  self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+- (void)scene:(UIScene *)scene
+  willConnectToSession:(UISceneSession *)session
+               options:(UISceneConnectionOptions *)options {
+  self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
   self.window.rootViewController = [UIViewController new];
   self.window.rootViewController.view.backgroundColor =
     UIColor.systemBackgroundColor;
   [self.window makeKeyAndVisible];
-  application.idleTimerDisabled = YES;
+  UIApplication.sharedApplication.idleTimerDisabled = YES;
   [self poll];
-  return YES;
 }
 
 - (void)poll {
@@ -168,8 +172,10 @@
   NSString *environment = [NSString
     stringWithFormat:@"iOS %@ %@ %.1fx %ld Hz",
                      UIDevice.currentDevice.systemVersion,
-                     UIDevice.currentDevice.model, _map.contentScaleFactor,
-                     (long)UIScreen.mainScreen.maximumFramesPerSecond];
+                     UIDevice.currentDevice.model,
+                     self.window.windowScene.screen.scale,
+                     (long)
+                       self.window.windowScene.screen.maximumFramesPerSecond];
   NSDictionary *trace = @{
     @"protocol" : @1,
     @"ready" : @(MAX(0, _ready)),

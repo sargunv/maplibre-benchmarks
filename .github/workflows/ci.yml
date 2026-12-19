@@ -1,8 +1,29 @@
 name: CI
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  wrappers:
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [android, ios]
+        sdk: [compose, react-native, flutter, flutter-gl]
+    runs-on: ${{ matrix.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - if: matrix.platform == 'android'
+        run:
+          sdkmanager "platforms;android-37.2" "cmake;3.22.1" "ndk;28.2.13676358"
+      - if: matrix.sdk == 'react-native'
+        run: mise -E react install
+      - if: startsWith(matrix.sdk, 'flutter')
+        run: mise -E flutter install
+      - run: mise run mobile -- ${{ matrix.platform }} ${{ matrix.sdk }}
   check:
     runs-on: ubuntu-latest
     steps:
