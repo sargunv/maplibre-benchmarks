@@ -1,0 +1,12 @@
+{
+  "id": "compose-web-js",
+  "engine": "mln-rs",
+  "engineVersion": "7c072e8ce2137bcd3f74143bd044ee8569207009",
+  "sdk": "MapLibre Compose",
+  "version": "0.22.0",
+  "platform": "web",
+  "webRoot": "$dir/hosts/build/dist/js/productionExecutable",
+  "sdkOverlay": true,
+  "surface": "view",
+  "protocol": 1
+}

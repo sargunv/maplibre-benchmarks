@@ -26,11 +26,15 @@ private fun JsonObject.num(key: String) = getValue(key).jsonPrimitive.double
 private fun JsonObject.center() = Position(longitude = num("lon"), latitude = num("lat"))
 
 @Composable
-fun Bench(platform: String, origin: String) {
+fun Bench(platform: String, origin: String, jobUrl: String? = null) {
   val client = remember { HttpClient() }
   DisposableEffect(client) { onDispose { client.close() } }
   var job by remember { mutableStateOf<JsonObject?>(null) }
   LaunchedEffect(client) {
+    if (jobUrl != null) {
+      job = Json.parseToJsonElement(client.get(jobUrl).bodyAsText()).jsonObject
+      return@LaunchedEffect
+    }
     while (isActive) {
       if (job == null) {
         val response = runCatching {

@@ -68,7 +68,9 @@ model Dispatch {
   protocol: 1;
   surface: "view" | "offscreen";
   command?: string[];
-  platform?: "android" | "ios";
+  platform?: "android" | "ios" | "desktop" | "windows" | "linux" | "macos" | "web";
+  @minItems(1) launch?: string[];
+  webRoot?: string;
   appId?: string;
   sdkOverlay?: boolean;
 }

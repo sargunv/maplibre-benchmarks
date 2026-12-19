@@ -59,6 +59,10 @@ run = "node src/cli.ts"
 description = "Build one SDK or all five and optionally install on a device"
 run = "node src/mobile.ts"
 
+[tasks.hosts]
+description = "Build Compose and Flutter for web or this desktop"
+run = "node src/hosts.ts"
+
 [tasks.android]
 dir = "harnesses/android/13.8.0"
 run = "./gradlew assembleRelease"

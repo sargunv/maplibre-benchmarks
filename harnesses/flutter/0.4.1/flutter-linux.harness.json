@@ -1,0 +1,13 @@
+{
+  "id": "flutter-linux",
+  "engine": "maplibre-native",
+  "engineVersion": "8e144d0eca082e8350335b2172a6dfdc939b9cef",
+  "sdk": "Flutter maplibre",
+  "version": "0.4.1",
+  "platform": "linux",
+  "launch": [
+    ".work/benchmodern-linux/build/linux/$arch/release/bundle/benchmodern"
+  ],
+  "surface": "view",
+  "protocol": 1
+}

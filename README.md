@@ -48,20 +48,26 @@ it can. Run on a quiet machine with fixed power and display settings.
 
 ## Harnesses
 
-| ID                                     | SDK                              | Underlying engine                 | Target              |
-| -------------------------------------- | -------------------------------- | --------------------------------- | ------------------- |
-| gl-js                                  | maplibre-gl 6.22.0               | GL JS                             | Chromium WebGL view |
-| android                                | Android 13.8.0                   | MapLibre Native                   | Android MapView     |
-| ios                                    | iOS 7.1.0                        | MapLibre Native                   | iOS MLNMapView      |
-| compose-android, compose-ios           | MapLibre Compose 0.22.0          | mln-rs at 7c072e8c                | Android, iOS        |
-| react-native-android, react-native-ios | MapLibre React Native 11.5.2     | Native Android 13.6.1, iOS 6.31.0 | Android, iOS        |
-| flutter-android, flutter-ios           | Flutter maplibre 0.4.1           | Native at 8e144d0e                | Android, iOS        |
-| flutter-gl-android, flutter-gl-ios     | Flutter maplibre_gl 0.28.1       | Native Android 13.7.1, iOS 7.0.0  | Android, iOS        |
-| ffi-node                               | Native FFI TypeScript 0.202612.5 | mln-rs at 7c072e8c                | Offscreen GPU       |
-| ffi-python                             | Native FFI Python 0.202612.5     | mln-rs at 7c072e8c                | Offscreen GPU       |
-| ffi-kotlin                             | Native FFI Kotlin/JVM 0.202612.5 | mln-rs at 7c072e8c                | Offscreen GPU       |
-| mln-c                                  | C ABI 0.0.26                     | mln-rs 0.0.26                     | Offscreen GPU       |
-| mln-rust                               | Rust runtime 0.0.26              | mln-rs 0.0.26                     | Offscreen GPU       |
+| ID                                            | SDK                              | Underlying engine                 | Target                                |
+| --------------------------------------------- | -------------------------------- | --------------------------------- | ------------------------------------- |
+| gl-js                                         | maplibre-gl 6.22.0               | GL JS                             | Chromium WebGL view                   |
+| android                                       | Android 13.8.0                   | MapLibre Native                   | Android MapView                       |
+| ios                                           | iOS 7.1.0                        | MapLibre Native                   | iOS MLNMapView                        |
+| compose-android, compose-ios                  | MapLibre Compose 0.22.0          | mln-rs at 7c072e8c                | Android, iOS                          |
+| compose-desktop                               | MapLibre Compose 0.22.0          | mln-rs at 7c072e8c                | JVM on Windows, macOS, Linux          |
+| compose-macos                                 | MapLibre Compose 0.22.0          | mln-rs at 7c072e8c                | Kotlin/Native on Apple silicon        |
+| compose-web-js, compose-web-wasm              | MapLibre Compose 0.22.0          | mln-rs at 7c072e8c                | Kotlin/JS and Kotlin/Wasm in Chromium |
+| react-native-android, react-native-ios        | MapLibre React Native 11.5.2     | Native Android 13.6.1, iOS 6.31.0 | Android, iOS                          |
+| flutter-android, flutter-ios                  | Flutter maplibre 0.4.1           | Native at 8e144d0e                | Android, iOS                          |
+| flutter-windows, flutter-macos, flutter-linux | Flutter maplibre 0.4.1           | Native at 8e144d0e                | Windows, macOS, Linux                 |
+| flutter-web                                   | Flutter maplibre 0.4.1           | GL JS 6.22.0                      | Chromium                              |
+| flutter-gl-android, flutter-gl-ios            | Flutter maplibre_gl 0.28.1       | Native Android 13.7.1, iOS 7.0.0  | Android, iOS                          |
+| flutter-gl-web                                | Flutter maplibre_gl 0.28.1       | GL JS 6.22.0                      | Chromium                              |
+| ffi-node                                      | Native FFI TypeScript 0.202612.5 | mln-rs at 7c072e8c                | Offscreen GPU                         |
+| ffi-python                                    | Native FFI Python 0.202612.5     | mln-rs at 7c072e8c                | Offscreen GPU                         |
+| ffi-kotlin                                    | Native FFI Kotlin/JVM 0.202612.5 | mln-rs at 7c072e8c                | Offscreen GPU                         |
+| mln-c                                         | C ABI 0.0.26                     | mln-rs 0.0.26                     | Offscreen GPU                         |
+| mln-rust                                      | Rust runtime 0.0.26              | mln-rs 0.0.26                     | Offscreen GPU                         |
 
 The
 [FFI release](https://github.com/maplibre/maplibre-native-ffi/tree/v0.202612.5/third_party)
@@ -71,6 +77,46 @@ C and Rust drivers use the
 a Rust clock and transport. The C driver makes its map, render and style calls
 through the C headers. GL JS follows the package manager's release cooldown.
 Day-one releases may take a day to enter the suite.
+
+### Web
+
+Compare both Compose builds and both Flutter plugins with standalone GL JS in
+the same Chromium release. Each trial starts a fresh browser. The runner serves
+app assets locally and blocks external requests.
+
+```sh
+mise -E flutter install
+mise run browser
+mise run hosts -- web
+mise run bench -- --scenario all --harness 'gl-js,compose-web-js,compose-web-wasm,flutter-web,flutter-gl-web'
+```
+
+Append `compose`, `flutter` or `flutter-gl` to the hosts command to build one
+SDK. Both Flutter apps preload the suite's GL JS version. Compose runs mln-rs in
+both builds. React Native 11.5.2 supports Android and iOS only.
+
+### Desktop windows
+
+Build on the machine where you'll run the comparison. Use a graphical login with
+an active display. Keep the windows visible and at the same scale. Compose uses
+JDK 25 from mise. Flutter needs Visual Studio with Desktop development with C++
+on Windows, Xcode on Apple silicon macOS 14.3 or later, or Clang, CMake, Ninja,
+pkg-config, GTK 3 and epoxy development files on Linux.
+
+```sh
+mise -E flutter install
+mise run hosts -- desktop
+
+# Windows
+mise run bench -- --scenario all --harness 'compose-desktop,flutter-windows'
+# macOS
+mise run bench -- --scenario all --harness 'compose-desktop,compose-macos,flutter-macos'
+# Linux
+mise run bench -- --scenario all --harness 'compose-desktop,flutter-linux'
+```
+
+Append `compose` or `flutter` to the hosts command to build one SDK. On macOS
+the Compose build produces both JVM and Kotlin/Native apps.
 
 ### Mobile
 
@@ -160,9 +206,10 @@ instructions.
 `mise run test` checks TypeScript and runs the offline tests. `mise run check`
 runs formatting and static analysis. `mise run fix` applies fixes.
 `mise run schema` regenerates the JSON schemas from TypeSpec. CI checks the
-contract and builds the desktop and native mobile runners. Run CI manually from
-GitHub Actions to build all eight wrapper variants too. Live map downloads stay
-out of CI.
+contract and builds the desktop and native mobile runners. The Linux desktop
+smoke test checks map callbacks under Xvfb with an offline point layer. Run CI
+manually from GitHub Actions to build all eight mobile wrapper variants too.
+Live map downloads stay out of CI.
 
 ## License and data
 

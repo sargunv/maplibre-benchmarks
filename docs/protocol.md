@@ -4,8 +4,9 @@
 controller validates each manifest, scenario, generated job and returned trace.
 Camera angles are degrees, with clockwise bearing from north and pitch from
 vertical. Times and durations use milliseconds. The logical viewport is 360
-× 540. Desktop uses scale 1. Mobile views use the device's display density. Use
-a portrait screen that fits the entire viewport.
+× 540. Web and offscreen drivers use scale 1. Desktop windows and mobile views
+use the display density recorded in the trace. Use a screen that fits the entire
+viewport.
 
 ## Author a workload
 
@@ -65,12 +66,25 @@ keep the appropriate package or build lock. Update the module route when serving
 another GL JS distribution. Use a distinct binary path for a second compiled
 version.
 
-A `command` array starts a child without a shell. The runner substitutes `$dir`
-in each argument, appends a local job URL and reads one JSON trace from the
-final line of stdout. Send diagnostics to stderr. A manifest without `command`
-selects a companion app. Poll `GET /next/<id>` until it returns a job instead of
-204, then POST the JSON trace to `trace` relative to the job's style URL. A
-trial has its action duration plus 90 seconds to finish.
+Choose one transport. Paths can use `$dir` for the manifest directory and
+`$arch` for the controller architecture. A trial has its action duration plus 90
+seconds to finish.
+
+- `command` starts a child without a shell. The runner appends a local job URL
+  and reads one JSON trace from the final line of stdout. Send diagnostics to
+  stderr.
+- `launch` starts a desktop window with the job URL as the last argument and in
+  `BENCH_JOB`. Set `platform` to `desktop` for a portable command, or `windows`,
+  `macos` or `linux` for a host-specific build.
+- `webRoot` names a production build directory containing `index.html`. Set
+  `platform` to `web`. Chromium receives the job URL in the `job` query
+  parameter. App assets load from the controller origin outside the simulated
+  network. Service workers and external requests are blocked.
+- Mobile companions poll `GET /next/<id>` until it returns a job instead of 204.
+
+Desktop, web and mobile apps POST their trace to `trace` relative to the job's
+style URL. The controller closes the desktop process or browser after each
+trial.
 
 Mobile manifests specify `platform` and `appId`. The optional `--android` serial
 and `--ios` simulator UDID select which installed app to launch for each trial.
@@ -124,20 +138,26 @@ No synthetic overall score is computed. Repeat on the same host and inspect
 individual rounds, including their order, before drawing conclusions. Results
 from different runs can use different upstream styles and data.
 
-## Mobile measurement details
+## Wrapper measurement details
 
 React Native 0.85.3 reports both partial and fully rendered map callbacks to
 JavaScript. Compose collects map events in Kotlin. Flutter `maplibre` reports
 render events to Dart. Flutter `maplibre_gl` exposes no Dart frame event in
-0.28.1. The [build script](../harnesses/flutter/build.mjs) copies the locked
-plugin into the generated app and forwards native frame and load callbacks
-through a Flutter MethodChannel. It leaves the package cache untouched. Event
-delivery across these boundaries contributes latency. UI refresh ticks only pace
-commands and never count as rendered map frames.
+0.28.1. On mobile the [build script](../harnesses/flutter/build.mjs) copies the
+locked plugin into the generated app and forwards native frame and load
+callbacks through a Flutter MethodChannel. It leaves the package cache
+untouched. Event delivery across these boundaries contributes latency. UI
+refresh ticks only pace commands and never count as rendered map frames.
+
+On web, both Flutter plugins use the same local GL JS module as the standalone
+driver. For `maplibre_gl` the [page](../harnesses/flutter/index.html) subscribes
+to the plugin map's render and load events and forwards them to Dart. The plugin
+still handles all camera and style updates. Compose's JS and Wasm builds use the
+same Kotlin event collector as its native and JVM targets.
 
 Compose embeds
 [FFI 0.202612.5](https://github.com/maplibre/maplibre-native-ffi/tree/v0.202612.5/third_party)
-and Flutter `maplibre` embeds
+and Flutter `maplibre` on mobile and desktop embeds
 [FFI 0.202611.0](https://github.com/maplibre/maplibre-native-ffi/tree/v0.202611.0/third_party).
 These releases use different renderers. SDK comparisons include the renderer,
 graphics backend and integration costs together. Check the report's engine

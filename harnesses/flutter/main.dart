@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+import 'native.dart' if (dart.library.js_interop) 'web.dart';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart';
@@ -18,7 +21,7 @@ class Root extends StatefulWidget {
 }
 
 class _RootState extends State<Root> {
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 2);
+  final client = http.Client();
   Json? job;
 
   @override
@@ -28,19 +31,15 @@ class _RootState extends State<Root> {
   }
 
   Future<void> poll() async {
-    final host = Platform.isAndroid ? '10.0.2.2' : '127.0.0.1';
-    final next = Uri.parse(
-      'http://$host:7357/next/$sdk-${Platform.operatingSystem}',
-    );
+    final next = jobUrl == null ? pollUrl(sdk) : Uri.parse(jobUrl!);
     while (mounted) {
       try {
-        final response = await (await client.getUrl(next)).close();
-        final body = await utf8.decoder.bind(response).join();
+        final response = await client.get(next);
         if (response.statusCode == 200 && mounted) {
-          setState(() => job = jsonDecode(body));
+          setState(() => job = jsonDecode(utf8.decode(response.bodyBytes)));
           return;
         }
-      } on IOException {
+      } on http.ClientException {
         // The controller may still be starting.
       }
       await Future<void>.delayed(const Duration(milliseconds: 500));
@@ -49,10 +48,8 @@ class _RootState extends State<Root> {
 
   Future<void> submit(Json trace) async {
     final url = Uri.parse(job!['style']).resolve('trace');
-    final request = await client.postUrl(url);
-    request.headers.contentType = ContentType.json;
-    request.write(jsonEncode(trace));
-    await (await request.close()).drain<void>();
+    await client.post(url, body: jsonEncode(trace));
+    if (jobUrl != null) return;
     if (!mounted) return;
     setState(() => job = null);
     await WidgetsBinding.instance.endOfFrame;
@@ -155,8 +152,7 @@ class _TrialState extends State<Trial> {
       'frames': frames,
       'sent': sent,
       'errors': errors,
-      'environment':
-          '${Platform.operatingSystemVersion} Flutter $mode ${scale}x',
+      'environment': '$environment Flutter $mode ${scale}x',
     });
   }
 

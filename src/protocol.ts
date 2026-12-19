@@ -56,7 +56,16 @@ export type Harness = {
   surface: "view" | "offscreen";
   protocol: 1;
   command?: string[];
-  platform?: "android" | "ios";
+  platform?:
+    | "android"
+    | "ios"
+    | "desktop"
+    | "windows"
+    | "linux"
+    | "macos"
+    | "web";
+  launch?: string[];
+  webRoot?: string;
   appId?: string;
   sdkOverlay?: boolean;
 };
@@ -73,7 +82,23 @@ function parser<T>(name: string) {
   };
 }
 export const scenario = parser<Scenario>("Scenario");
-export const harness = parser<Harness>("Harness");
+const parseHarness = parser<Harness>("Harness");
+export function harness(value: unknown): Harness {
+  const spec = parseHarness(value);
+  const transports = [spec.command, spec.launch, spec.webRoot, spec.appId];
+  if (transports.filter(Boolean).length !== 1)
+    throw Error(spec.id + " must declare one transport");
+  if (
+    (spec.webRoot && spec.platform !== "web") ||
+    (spec.launch &&
+      !["desktop", "linux", "macos", "windows"].includes(
+        spec.platform ?? "",
+      )) ||
+    (spec.appId && spec.platform !== "android" && spec.platform !== "ios")
+  )
+    throw Error(spec.id + " has an incompatible platform");
+  return spec;
+}
 export const job = parser<Job>("Job");
 export const trace = parser<Trace>("Trace");
 

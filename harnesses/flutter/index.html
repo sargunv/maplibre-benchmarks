@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>MapLibre Flutter benchmark</title>
+    <link rel="stylesheet" href="/gl/maplibre-gl.css" />
+    <script src="pmtiles.js"></script>
+  </head>
+  <body>
+    <script type="module">
+      import * as gl from "/gl/maplibre-gl.mjs";
+      // maplibre_gl lacks Dart render callbacks. Subscribe to the map created
+      // by the plugin. Its own code still drives the camera and style.
+      if (location.pathname.includes("flutter-gl")) {
+        class ObservedMap extends gl.Map {
+          constructor(options) {
+            super(options);
+            this.on("render", () => globalThis.benchFrame?.());
+            this.once("load", () => globalThis.benchReady?.());
+          }
+        }
+        globalThis.maplibregl = { ...gl, Map: ObservedMap };
+      } else {
+        globalThis.maplibregl = gl;
+      }
+      await import("./flutter_bootstrap.js");
+    </script>
+  </body>
+</html>

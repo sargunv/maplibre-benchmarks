@@ -1,0 +1,11 @@
+{
+  "id": "flutter-web",
+  "engine": "maplibre-gl-js",
+  "engineVersion": "6.22.0",
+  "sdk": "Flutter maplibre",
+  "version": "0.4.1",
+  "platform": "web",
+  "webRoot": ".work/benchmodern-web/build/web",
+  "surface": "view",
+  "protocol": 1
+}

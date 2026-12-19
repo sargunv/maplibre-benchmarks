@@ -1,13 +1,14 @@
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter/services.dart';
+
+import 'native.dart' if (dart.library.js_interop) 'web.dart';
+
 import 'package:maplibre_gl/maplibre_gl.dart';
 
 const sdk = 'flutter-gl';
 
 class Adapter {
-  static const events = MethodChannel('mapbench/events');
   late MapLibreMapController map;
   CameraPosition camera(Map c) => CameraPosition(
     target: LatLng(c['lat'].toDouble(), c['lon'].toDouble()),
@@ -22,10 +23,7 @@ class Adapter {
     VoidCallback frame,
     VoidCallback ready,
   ) {
-    events.setMethodCallHandler((call) async {
-      if (call.method == 'frame') frame();
-      if (call.method == 'ready') ready();
-    });
+    bindEvents(frame, ready);
     return MapLibreMap(
       styleString: job['style'],
       initialCameraPosition: camera(job['initial']),
@@ -49,5 +47,5 @@ class Adapter {
     }
   }
 
-  void dispose() => events.setMethodCallHandler(null);
+  void dispose() => unbindEvents();
 }

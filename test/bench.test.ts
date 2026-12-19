@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { test } from "node:test";
 
 import { metrics, p95, snapshot, type RequestTiming } from "../src/measure.ts";
 import { compile, scenario, harness, job, trace } from "../src/protocol.ts";
 import { markdown } from "../src/report.ts";
 import { Cache, prepare, link } from "../src/resources.ts";
+import { webFile } from "../src/web.ts";
 
 const read = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
 const paris = scenario(read("scenarios/paris.json"));
@@ -68,6 +70,46 @@ await test("every manifest and scenario conforms to the checked-in contract", ()
   );
   assert.throws(() => scenario({ ...paris, extra: "typo" }));
   assert.throws(() => compile(scenario(read("scenarios/earthquakes.json"))));
+});
+
+await test("desktop and browser manifests select the correct embedded renderer", () => {
+  const catalog = globSync("harnesses/*/*/*harness.json").map((file) =>
+    harness(read(file)),
+  );
+  const get = (id: string) => {
+    const spec = catalog.find((h) => h.id === id);
+    assert.ok(spec, id);
+    return spec;
+  };
+  for (const [id, reference] of [
+    ["compose-desktop", "compose-android"],
+    ["compose-macos", "compose-android"],
+    ["compose-web-js", "compose-android"],
+    ["compose-web-wasm", "compose-android"],
+    ["flutter-windows", "flutter-android"],
+    ["flutter-macos", "flutter-android"],
+    ["flutter-linux", "flutter-android"],
+    ["flutter-web", "gl-js"],
+    ["flutter-gl-web", "gl-js"],
+  ] as const) {
+    const spec = get(id);
+    assert.equal(spec.engine, get(reference).engine);
+    assert.equal(spec.engineVersion, get(reference).engineVersion);
+    assert.equal(spec.surface, "view");
+    if (id.includes("-web")) assert.ok(spec.webRoot);
+    else assert.ok(spec.launch?.length);
+  }
+  const app = get("flutter-web");
+  assert.throws(() => harness({ ...app, launch: ["also-launch"] }));
+  assert.throws(() => harness({ ...app, platform: "windows" }));
+});
+
+await test("web app assets stay inside the selected build directory", () => {
+  const root = "harnesses/flutter";
+  assert.equal(webFile(root, ""), resolve(root, "index.html"));
+  assert.throws(() => webFile(root, "%2E%2E%2F%2E%2E%2FREADME.md"));
+  assert.throws(() => webFile(root, encodeURIComponent(resolve("README.md"))));
+  assert.throws(() => webFile(root, "0.4.1"));
 });
 
 await test("motion has identical endpoints, a zoom-out arc, and a single jump", () => {

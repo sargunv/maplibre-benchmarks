@@ -15,6 +15,7 @@ import { metrics, snapshot, type RequestTiming } from "./measure.ts";
 import { harness, job, scenario, trace, type Trace } from "./protocol.ts";
 import { markdown } from "./report.ts";
 import { Cache, link, prepare } from "./resources.ts";
+import { openWebApp } from "./web.ts";
 
 const { values: args } = parseArgs({
   options: {
@@ -50,6 +51,18 @@ if (args.list) {
 const selected = args.harness.split(",").map((id) => {
   const item = catalog.find((h) => h.spec.id === id);
   if (!item) throw Error("Unknown harness " + id);
+  const os =
+    platform() === "win32"
+      ? "windows"
+      : platform() === "darwin"
+        ? "macos"
+        : platform();
+  if (
+    item.spec.launch &&
+    item.spec.platform !== "desktop" &&
+    item.spec.platform !== os
+  )
+    throw Error(id + " requires " + item.spec.platform);
   return item;
 });
 const network = { delayMs: Number(args.delay), mbps: Number(args.mbps) };
@@ -164,7 +177,13 @@ try {
           }
         }
         if (path.startsWith("/next/")) {
-          if (spec.command || path !== "/next/" + spec.id || claimed) {
+          if (
+            spec.command ||
+            spec.launch ||
+            spec.webRoot ||
+            path !== "/next/" + spec.id ||
+            claimed
+          ) {
             res.writeHead(204).end();
             return;
           }
@@ -230,27 +249,53 @@ try {
           res.writeHead(502).end();
         }
       };
-      const cmd = spec.command?.map((p) => p.replace("$dir", dir));
+      const url = origin + token + "/job";
+      const expand = (p: string) =>
+        p.replace("$dir", dir).replace("$arch", arch());
+      const cmd = (spec.command ?? spec.launch)?.map(expand);
       const child =
         cmd &&
-        spawn(cmd[0]!, [...cmd.slice(1), origin + token + "/job"], {
+        spawn(cmd[0]!, [...cmd.slice(1), url], {
+          env: spec.launch ? { ...process.env, BENCH_JOB: url } : process.env,
           stdio: ["ignore", "pipe", "inherit"],
         });
       if (child) {
-        let stdout = "";
-        child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
-          stdout += chunk;
-        });
         child.on("error", done.reject);
-        child.on("close", (code) => {
-          try {
-            if (code !== 0) throw Error(label + " exited " + code);
-            done.resolve(trace(JSON.parse(stdout.trim().split("\n").at(-1)!)));
-          } catch (e) {
-            done.reject(e);
-          }
-        });
+        if (spec.launch) {
+          child.stdout.pipe(process.stderr, { end: false });
+          child.on("close", (code) =>
+            done.reject(
+              Error(label + " exited before sending a trace (" + code + ")"),
+            ),
+          );
+        } else {
+          let stdout = "";
+          child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+            stdout += chunk;
+          });
+          child.on("close", (code) => {
+            try {
+              if (code !== 0) throw Error(label + " exited " + code);
+              done.resolve(
+                trace(JSON.parse(stdout.trim().split("\n").at(-1)!)),
+              );
+            } catch (e) {
+              done.reject(e);
+            }
+          });
+        }
       }
+      const browser = spec.webRoot
+        ? openWebApp(
+            expand(spec.webRoot),
+            spec.id,
+            makeJob(origin),
+            url,
+            done.reject,
+          ).catch((error: unknown) => {
+            done.reject(error);
+          })
+        : undefined;
       try {
         const raw = await done.promise;
         if (!round) await cache.settle();
@@ -279,6 +324,7 @@ try {
         clearTimeout(timeout);
         child?.kill();
         handle = undefined;
+        await (await browser)?.close();
       }
     }
     for (const h of selected) await trial(h, 0);

@@ -49,8 +49,38 @@
                 {
                     "type": "string",
                     "const": "ios"
+                },
+                {
+                    "type": "string",
+                    "const": "desktop"
+                },
+                {
+                    "type": "string",
+                    "const": "windows"
+                },
+                {
+                    "type": "string",
+                    "const": "linux"
+                },
+                {
+                    "type": "string",
+                    "const": "macos"
+                },
+                {
+                    "type": "string",
+                    "const": "web"
                 }
             ]
+        },
+        "launch": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "minItems": 1
+        },
+        "webRoot": {
+            "type": "string"
         },
         "appId": {
             "type": "string"

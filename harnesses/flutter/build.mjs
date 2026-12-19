@@ -1,4 +1,4 @@
-// Generate the two thin platform shells with the pinned Flutter SDK.
+// Generate the platform shells with the pinned Flutter SDK.
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
@@ -14,16 +14,18 @@ const [sdk, platform, mode = platform === "ios" ? "simulator" : "release"] =
   process.argv.slice(2);
 if (
   !["flutter", "flutter-gl"].includes(sdk) ||
-  !["android", "ios"].includes(platform) ||
+  !["android", "ios", "web", "macos", "windows", "linux"].includes(platform) ||
+  (sdk === "flutter-gl" && !["android", "ios", "web"].includes(platform)) ||
   !["simulator", "release", "profile"].includes(mode)
 )
   throw Error(
-    "Expected flutter|flutter-gl android|ios [release|profile|simulator]",
+    "Expected flutter|flutter-gl android|ios|web or flutter windows|macos|linux",
   );
 const classic = sdk === "flutter-gl";
 const project = classic ? "benchclassic" : "benchmodern";
 const source = resolve("harnesses", sdk, classic ? "0.28.1" : "0.4.1");
-const cwd = resolve(".work", project);
+const mobile = platform === "android" || platform === "ios";
+const cwd = resolve(".work", mobile ? project : project + "-" + platform);
 mkdirSync(cwd, { recursive: true });
 const read = (path) => readFileSync(resolve(cwd, path), "utf8");
 const write = (path, text) => writeFileSync(resolve(cwd, path), text);
@@ -48,7 +50,7 @@ flutter(
   "create",
   "--no-pub",
   "--overwrite",
-  "--platforms=android,ios",
+  "--platforms=" + (mobile ? "android,ios" : platform),
   "--org",
   "dev.sargunv.mapbench",
   "--project-name",
@@ -58,12 +60,10 @@ flutter(
 for (const file of ["pubspec.yaml", "pubspec.lock"])
   copyFileSync(resolve(source, file), resolve(cwd, file));
 copyFileSync(resolve(source, "adapter.dart"), resolve(cwd, "lib/adapter.dart"));
-copyFileSync(
-  resolve("harnesses/flutter/main.dart"),
-  resolve(cwd, "lib/main.dart"),
-);
+for (const file of ["main.dart", "native.dart", "web.dart"])
+  copyFileSync(resolve("harnesses/flutter", file), resolve(cwd, "lib", file));
 flutter("pub", "get", "--enforce-lockfile");
-if (classic) {
+if (classic && mobile) {
   // The public Dart API lacks render callbacks. Instrument a private copy only.
   const config = JSON.parse(read(".dart_tool/package_config.json"));
   const plugin = config.packages.find((p) => p.name === "maplibre_gl");
@@ -104,7 +104,19 @@ if (classic) {
   flutter("pub", "get", "--offline");
 }
 flutter("analyze", "--no-pub", "lib");
-if (platform === "android") {
+if (platform === "web") {
+  copyFileSync(
+    resolve("harnesses/flutter/index.html"),
+    resolve(cwd, "web/index.html"),
+  );
+  copyFileSync(
+    resolve("node_modules/pmtiles/dist/pmtiles.js"),
+    resolve(cwd, "web/pmtiles.js"),
+  );
+  flutter("build", "web", "--release", "--no-pub", "--no-web-resources-cdn");
+} else if (platform === "linux" || platform === "windows") {
+  flutter("build", platform, "--no-pub", "--release");
+} else if (platform === "android") {
   patch(
     "android/app/src/main/AndroidManifest.xml",
     "<application",
@@ -127,31 +139,53 @@ if (platform === "android") {
     );
     process.env.PATH = resolve(cwd, "tools") + ":" + process.env.PATH;
   }
-  patch(
-    "ios/Runner/Info.plist",
-    "<dict>",
-    `<dict>
-  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>`,
-  );
-  const pbx = "ios/Runner.xcodeproj/project.pbxproj";
-  write(
-    pbx,
-    read(pbx)
-      .replaceAll(
-        /IPHONEOS_DEPLOYMENT_TARGET = [\d.]+;/g,
-        "IPHONEOS_DEPLOYMENT_TARGET = 16.0;",
-      )
-      .replaceAll(
-        "buildSettings = {",
-        'buildSettings = {\n\t\t\t\t"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;',
+  if (platform === "macos") {
+    const projectFile = "macos/Runner.xcodeproj/project.pbxproj";
+    write(
+      projectFile,
+      read(projectFile).replaceAll(
+        /MACOSX_DEPLOYMENT_TARGET = [\d.]+;/g,
+        "MACOSX_DEPLOYMENT_TARGET = 14.3;",
       ),
-  );
-  flutter(
-    "build",
-    "ios",
-    "--no-pub",
-    ...(mode === "simulator"
-      ? ["--simulator", "--debug"]
-      : ["--" + mode, "--no-codesign"]),
-  );
+    );
+    patch(
+      "macos/Runner/Release.entitlements",
+      "<dict>",
+      "<dict>\n<key>com.apple.security.network.client</key><true/>",
+    );
+    patch(
+      "macos/Runner/Info.plist",
+      "<dict>",
+      "<dict>\n<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>",
+    );
+    flutter("build", "macos", "--release", "--no-pub");
+  } else {
+    patch(
+      "ios/Runner/Info.plist",
+      "<dict>",
+      `<dict>
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>`,
+    );
+    const pbx = "ios/Runner.xcodeproj/project.pbxproj";
+    write(
+      pbx,
+      read(pbx)
+        .replaceAll(
+          /IPHONEOS_DEPLOYMENT_TARGET = [\d.]+;/g,
+          "IPHONEOS_DEPLOYMENT_TARGET = 16.0;",
+        )
+        .replaceAll(
+          "buildSettings = {",
+          'buildSettings = {\n\t\t\t\t"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;',
+        ),
+    );
+    flutter(
+      "build",
+      "ios",
+      "--no-pub",
+      ...(mode === "simulator"
+        ? ["--simulator", "--debug"]
+        : ["--" + mode, "--no-codesign"]),
+    );
+  }
 }

@@ -6,4 +6,5 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  http: ^1.7.0
   maplibre_gl: 0.28.1
