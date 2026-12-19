@@ -1,0 +1,23 @@
+[package]
+name = "mln-bench"
+version = "0.1.0"
+edition = "2024"
+publish = false
+build = "harnesses/mln/0.0.26/build.rs"
+
+[[bin]]
+name = "mln-bench"
+path = "harnesses/mln/0.0.26/main.rs"
+
+[dependencies]
+mln-rs-c = { git = "https://github.com/maplibre/mln-rs", tag = "v0.0.26" }
+mln-rs-runtime = { git = "https://github.com/maplibre/mln-rs", tag = "v0.0.26" }
+mln-rs-engine = { git = "https://github.com/maplibre/mln-rs", tag = "v0.0.26" }
+mln-rs-style = { git = "https://github.com/maplibre/mln-rs", tag = "v0.0.26" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "3", default-features = false, features = ["json"] }
+
+[build-dependencies]
+cc = "1"
+serde_json = "1"

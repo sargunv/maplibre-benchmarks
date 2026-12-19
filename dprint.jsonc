@@ -1,0 +1,47 @@
+{
+  "$schema": "https://dprint.dev/schemas/v0.json",
+  "lineWidth": 80,
+  "indentWidth": 2,
+  "useTabs": false,
+  "newLineKind": "lf",
+  "excludes": [
+    "**/pnpm-lock.yaml",
+    "**/gradlew*",
+    "**/schema/**",
+    "**/mise.lock",
+    "**/Cargo.lock",
+    "**/uv.lock",
+  ],
+  "oxc": {
+    "sortImports": { "newlinesBetween": true },
+    "lineWidth": 80,
+    "proseWrap": "always",
+    "sortPackageJson": false,
+  },
+  "exec": {
+    "commands": [{ "command": "rustfmt --edition 2024", "exts": ["rs"] }],
+  },
+  "ktfmt": { "style": "google", "lineWidth": 100 },
+  "clangFormat": {
+    "BasedOnStyle": "Google",
+    "ColumnLimit": 80,
+    "IndentWidth": 2,
+    "ContinuationIndentWidth": 2,
+    "UseCRLF": false,
+    "UseTab": "Never",
+    "AlignAfterOpenBracket": "BlockIndent",
+    "IncludeBlocks": "Regroup",
+    "IncludeCategories": [
+      { "Regex": "^<[a-zA-Z0-9_]+>$", "Priority": -100 },
+      { "Regex": "^<.*>$", "Priority": -50 },
+      { "Regex": ".*", "Priority": 1 },
+    ],
+  },
+  "plugins": [
+    "npm:@dprint/oxc@0.56.0",
+    "npm:@dprint/exec@0.9.1/plugin.json@3d65dde97cc4ed73616d0d9c7c446cd2679e7064ff8c128b6a59cdb1a6d09863",
+    "npm:@dprint/ruff@0.12.8",
+    "npm:@dprint/clang-format@0.4.0",
+    "https://plugins.dprint.dev/sargunv/ktfmt-0.65.0.json@d355d4440dda00c0e315b5c39669f417bcfa76b64b68591fa1818f7a1f6b1005",
+  ],
+}

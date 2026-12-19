@@ -1,0 +1,56 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "Harness.json",
+    "type": "object",
+    "properties": {
+        "id": {
+            "type": "string"
+        },
+        "engine": {
+            "type": "string"
+        },
+        "engineVersion": {
+            "type": "string"
+        },
+        "sdk": {
+            "type": "string"
+        },
+        "version": {
+            "type": "string"
+        },
+        "protocol": {
+            "type": "number",
+            "const": 1
+        },
+        "surface": {
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "view"
+                },
+                {
+                    "type": "string",
+                    "const": "offscreen"
+                }
+            ]
+        },
+        "command": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            }
+        }
+    },
+    "required": [
+        "id",
+        "engine",
+        "engineVersion",
+        "sdk",
+        "version",
+        "protocol",
+        "surface"
+    ],
+    "unevaluatedProperties": {
+        "not": {}
+    }
+}

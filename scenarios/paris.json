@@ -1,0 +1,40 @@
+{
+  "protocol": 1,
+  "style": "https://tiles.openfreemap.org/styles/liberty",
+  "initial": {
+    "lon": 2.2945,
+    "lat": 48.8584,
+    "zoom": 14,
+    "bearing": 0,
+    "pitch": 0
+  },
+  "actions": [
+    {
+      "op": "pan",
+      "duration": 2200,
+      "to": {
+        "lon": 2.313,
+        "lat": 48.863,
+        "zoom": 14,
+        "bearing": 18,
+        "pitch": 25
+      }
+    },
+    {
+      "op": "fly",
+      "duration": 3400,
+      "to": {
+        "lon": 2.3488,
+        "lat": 48.853,
+        "zoom": 15,
+        "bearing": 65,
+        "pitch": 40
+      }
+    },
+    {
+      "op": "jump",
+      "duration": 1200,
+      "to": { "lon": 2.333, "lat": 48.86, "zoom": 14, "bearing": 0, "pitch": 0 }
+    }
+  ]
+}

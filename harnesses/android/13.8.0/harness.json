@@ -1,0 +1,9 @@
+{
+  "id": "android",
+  "engine": "maplibre-native",
+  "engineVersion": "android-v13.8.0",
+  "sdk": "Android",
+  "version": "13.8.0",
+  "surface": "view",
+  "protocol": 1
+}

@@ -1,0 +1,17 @@
+{
+  "protocol": 1,
+  "style": "https://tiles.openfreemap.org/styles/positron",
+  "points": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_week.geojson",
+  "initial": {
+    "lon": -119.8,
+    "lat": 37.4,
+    "zoom": 5,
+    "bearing": 0,
+    "pitch": 0
+  },
+  "actions": [
+    { "op": "reveal", "duration": 3000 },
+    { "op": "opacity", "duration": 1450, "to": 0.15 },
+    { "op": "opacity", "duration": 1450, "to": 1 }
+  ]
+}

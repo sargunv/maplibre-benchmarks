@@ -1,0 +1,37 @@
+amends "package://github.com/jdx/hk/releases/download/v2.17.0/hk@2.17.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.17.0/hk@2.17.0#/Builtins.pkl"
+
+steps {
+  ["dprint"] = Builtins.dprint
+  ["jactionlint"] = Builtins.jactionlint
+  ["vp-check"] {
+    glob = List("**/*.ts", "**/*.js")
+    check = "pnpm exec vp check --no-fmt"
+    fix = "pnpm exec vp check --no-fmt --fix"
+  }
+  ["cargo-clippy"] {
+    glob = List("**/*.rs", "Cargo.toml", "Cargo.lock")
+    check = "cargo clippy --release --locked -- -D warnings"
+    fix = "cargo clippy --release --locked --fix --allow-dirty --allow-staged"
+  }
+  ["ruff"] {
+    glob = List("**/*.py")
+    check = "uv run --locked ruff check {{files}}"
+    fix = "uv run --locked ruff check --fix {{files}}"
+  }
+  ["ty"] {
+    glob = List("**/*.py")
+    check = "uv run --locked ty check --error-on-warning harnesses"
+  }
+}
+
+local clangTidy = new Step {
+  glob = List("**/*.c")
+  check = "node src/lint-c.ts"
+  fix = "node src/lint-c.ts --fix"
+  exclusive = true
+}
+hooks {
+  ["check"] { steps { ["clang-tidy"] = clangTidy } }
+  ["fix"] { fix = true; steps { ["clang-tidy"] = clangTidy } }
+}

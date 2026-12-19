@@ -1,0 +1,81 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "Trace.json",
+    "type": "object",
+    "properties": {
+        "protocol": {
+            "type": "number",
+            "const": 1
+        },
+        "ready": {
+            "type": "number",
+            "minimum": 0
+        },
+        "start": {
+            "type": "number",
+            "minimum": 0
+        },
+        "end": {
+            "type": "number",
+            "minimum": 0
+        },
+        "frames": {
+            "type": "array",
+            "items": {
+                "type": "number"
+            },
+            "minItems": 1
+        },
+        "sent": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/Dispatch"
+            },
+            "minItems": 1
+        },
+        "errors": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            }
+        },
+        "environment": {
+            "type": "string"
+        }
+    },
+    "required": [
+        "protocol",
+        "ready",
+        "start",
+        "end",
+        "frames",
+        "sent",
+        "errors",
+        "environment"
+    ],
+    "unevaluatedProperties": {
+        "not": {}
+    },
+    "$defs": {
+        "Dispatch": {
+            "type": "object",
+            "properties": {
+                "index": {
+                    "type": "integer",
+                    "minimum": -2147483648,
+                    "maximum": 2147483647
+                },
+                "time": {
+                    "type": "number"
+                }
+            },
+            "required": [
+                "index",
+                "time"
+            ],
+            "unevaluatedProperties": {
+                "not": {}
+            }
+        }
+    }
+}

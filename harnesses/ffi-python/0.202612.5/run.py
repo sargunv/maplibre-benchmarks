@@ -1,0 +1,146 @@
+"""Drive a continuous offscreen map through the published Python binding."""
+
+import json
+import platform
+import sys
+import urllib.request
+from time import perf_counter, sleep
+
+import maplibre_native_ffi as mln
+
+
+def main(url: str) -> None:
+  with urllib.request.urlopen(url) as response:
+    plan = json.load(response)
+  assert plan["protocol"] == 1
+  frames: list[float] = []
+  errors: list[str] = []
+  sent: list[dict[str, int | float]] = []
+  ready = -1.0
+  epoch = float("inf")
+
+  def now() -> float:
+    return (perf_counter() - epoch) * 1000
+
+  def events(batch: tuple[mln.RuntimeEvent, ...]) -> None:
+    nonlocal ready
+    for event in batch:
+      match event.type:
+        case mln.RuntimeEventType.MAP_STYLE_LOADED:
+          frames.clear()
+        case mln.RuntimeEventType.MAP_RENDER_FRAME_FINISHED:
+          if now() >= 0:
+            frames.append(now())
+        case mln.RuntimeEventType.MAP_LOADING_FINISHED:
+          if ready < 0:
+            ready = now()
+        case mln.RuntimeEventType.MAP_LOADING_FAILED:
+          errors.append(event.message)
+
+  runtime = mln.RuntimeHandle.create()
+  runtime.set_event_handler(mln.RuntimeEventHandler(events)).result()
+  width, height = plan["width"], plan["height"]
+  flags = mln.RuntimeEventFlag
+  view = runtime.create_map(
+    mln.MapCreateOptions(
+      initial_extent=mln.LogicalExtent(width, height, 1.0),
+      map_mode=mln.MapMode.CONTINUOUS,
+      event_mask=flags.MAP_STYLE_LOADED
+      | flags.MAP_RENDER_FRAME_FINISHED
+      | flags.MAP_LOADING_FINISHED
+      | flags.MAP_LOADING_FAILED,
+    )
+  )
+  view.ready.result()
+  view.attach_target(
+    mln.RenderTargetOffscreenVariant(
+      mln.OffscreenTarget(logical_size=mln.LogicalSize(width, height))
+    ),
+    None,
+    mln.RenderAttachOptions(driver=mln.RenderDriverKind.CORE_WORKER),
+  ).result()
+
+  def move(c: dict[str, float]) -> None:
+    view.discarding.update_camera(
+      mln.CameraUpdate(
+        mode=mln.CameraUpdateMode.JUMP,
+        camera=mln.CameraOptions(
+          center=mln.LatLng(latitude=c["lat"], longitude=c["lon"]),
+          zoom=c["zoom"],
+          pitch=c["pitch"],
+          bearing=c["bearing"],
+        ),
+      )
+    )
+
+  move(plan["initial"])
+  epoch = perf_counter()
+  view.discarding.set_style(mln.JsonDocumentUrlVariant(plan["style"]))
+  tick = 0
+
+  def pump(target: float) -> None:
+    nonlocal tick
+    while now() < target:
+      if errors:
+        raise RuntimeError(errors)
+      if now() >= tick * 1000 / 60:
+        if any(
+          r.disposition == mln.RenderResult.FAILED
+          for r in view.drain_frame_results()
+        ):
+          raise RuntimeError("Render failed")
+        view.demand_frame(mln.FrameDemand())
+        tick = max(tick + 1, int(now() * 60 / 1000) + 1)
+      sleep(max(0, min(target, tick * 1000 / 60) - now()) / 1000)
+
+  while ready < 0:
+    if now() > 60000:
+      raise TimeoutError("Map loading timed out")
+    pump(now() + 20)
+  pump(ready + 500)
+  start = now()
+  samples = plan["samples"]
+  for i, s in enumerate(samples):
+    pump(start + s["at"])
+    time = now()
+    if (
+      i + 1 < len(samples)
+      and samples[i + 1]["action"] == s["action"]
+      and time >= start + samples[i + 1]["at"]
+    ):
+      continue
+    sent.append({"index": i, "time": time})
+    if "camera" in s:
+      move(s["camera"])
+    elif "opacity" in s:
+      view.discarding.set_style_layer_property(
+        "observations", "circle-opacity", s["opacity"]
+      )
+    else:
+      view.discarding.set_geo_json_source_data(
+        "observations", mln.JsonDocumentTextVariant(json.loads(s["data"]))
+      )
+  pump(start + plan["duration"] + 1000)
+  end = now()
+  view.release().result()
+  runtime.release().result()
+  print(
+    json.dumps(
+      {
+        "protocol": 1,
+        "frames": [f for f in frames if f <= end],
+        "ready": ready,
+        "start": start,
+        "end": end,
+        "sent": sent,
+        "errors": errors,
+        "environment": platform.platform()
+        + " Python "
+        + platform.python_version(),
+      }
+    )
+  )
+
+
+if __name__ == "__main__":
+  main(sys.argv[1])

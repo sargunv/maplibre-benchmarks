@@ -1,0 +1,29 @@
+name: MapLibreBench
+options:
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  Native:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    exactVersion: 7.1.0
+targets:
+  MapLibreBench:
+    type: application
+    platform: iOS
+    sources: [main.m]
+    dependencies:
+      - package: Native
+        product: MapLibre
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: dev.sargunv.mapbench
+      INFOPLIST_FILE: Info.plist
+      CLANG_ENABLE_MODULES: YES
+      CLANG_ENABLE_OBJC_ARC: YES
+      TARGETED_DEVICE_FAMILY: "1,2"
+schemes:
+  MapLibreBench:
+    build:
+      targets:
+        MapLibreBench: all
+    run:
+      config: Release

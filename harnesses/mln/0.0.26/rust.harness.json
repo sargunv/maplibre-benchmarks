@@ -1,0 +1,10 @@
+{
+  "id": "mln-rust",
+  "engine": "mln-rs",
+  "engineVersion": "0.0.26",
+  "sdk": "mln-rs rust",
+  "version": "0.0.26",
+  "surface": "offscreen",
+  "protocol": 1,
+  "command": ["target/release/mln-bench", "rust"]
+}

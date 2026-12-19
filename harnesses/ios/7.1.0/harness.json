@@ -1,0 +1,9 @@
+{
+  "id": "ios",
+  "engine": "maplibre-native",
+  "engineVersion": "ios-v7.1.0",
+  "sdk": "iOS",
+  "version": "7.1.0",
+  "surface": "view",
+  "protocol": 1
+}

@@ -1,0 +1,35 @@
+{
+  "protocol": 1,
+  "style": "https://tiles.openfreemap.org/styles/bright",
+  "initial": {
+    "lon": 139.765,
+    "lat": 35.681,
+    "zoom": 13,
+    "bearing": 0,
+    "pitch": 0
+  },
+  "actions": [
+    {
+      "op": "pan",
+      "duration": 2500,
+      "to": {
+        "lon": 139.753,
+        "lat": 35.69,
+        "zoom": 14,
+        "bearing": 45,
+        "pitch": 30
+      }
+    },
+    {
+      "op": "pan",
+      "duration": 2500,
+      "to": {
+        "lon": 139.76,
+        "lat": 35.695,
+        "zoom": 15,
+        "bearing": 110,
+        "pitch": 48
+      }
+    }
+  ]
+}

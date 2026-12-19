@@ -1,0 +1,10 @@
+{
+  "id": "gl-js",
+  "engine": "maplibre-gl-js",
+  "engineVersion": "6.22.0",
+  "sdk": "maplibre-gl",
+  "version": "6.22.0",
+  "surface": "view",
+  "protocol": 1,
+  "command": ["node", "$dir/run.ts"]
+}

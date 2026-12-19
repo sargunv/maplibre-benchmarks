@@ -1,0 +1,109 @@
+# Protocol 1
+
+[TypeSpec](../contract/main.tsp) defines the [JSON contracts](../schema). The
+controller validates each manifest, scenario, generated job and returned trace.
+Camera angles are degrees, with clockwise bearing from north and pitch from
+vertical. Times and durations use milliseconds. The logical viewport is 360
+× 540. Android and desktop use scale 1. iOS uses its display scale.
+
+## Author a workload
+
+Copy [Paris](../scenarios/paris.json) to a new file under `scenarios/` and use
+the filename stem with `--scenario`. Supply an OpenFreeMap v8 style with XYZ
+vector or raster tiles, one sprite URL and a glyph template. The controller
+resolves TileJSON before measurement. Add a provider in
+[resources.ts](../src/resources.ts) with rewrite and offline tests before using
+a different URL format. A point dataset must be a GeoJSON FeatureCollection.
+
+Each action occupies its entire `duration`. The compiler produces timestamps
+relative to the start of the action sequence. The first sample is due at the
+beginning of the action and the final value is held for the last interval.
+
+| Action  | Meaning                                                                                                                                                                                                      |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| pan     | Linearly interpolate all five camera values to `to` at 60 updates per second. Use short local routes away from the date line.                                                                                |
+| fly     | Smoothstep the camera to `to`, subtracting a half sine wave of amplitude 1.7 from zoom. This shared flight path avoids SDK-specific easing and timing.                                                       |
+| jump    | Apply `to` once and hold for the rest of the action.                                                                                                                                                         |
+| reveal  | Starting with an empty GeoJSON source, send increasing fractions of the reversed point feed at 10 Hz. The USGS feed is newest first. Use the most recent week's locations, dropping altitude and attributes. |
+| opacity | Change `circle-opacity` on the observations layer from the previous value to `to` at 60 Hz. Initial opacity is 1.                                                                                            |
+
+Built-in style transitions are disabled for these scripted updates. The job
+contains a sequence of camera states, numeric opacities and GeoJSON strings.
+GeoJSON decoding by the binding is part of the workload. The coordinator
+prepares the feed once and transfers the job before starting the clock.
+
+## Serve resources
+
+1. Fetch the style and metadata. Resolve source templates and replace external
+   tile, glyph and sprite locations with trial-local URLs. Choose the first
+   template of equivalent hosts. Use a new URL prefix for every map to avoid
+   reusing SDK HTTP caches.
+2. Run each selected harness once without shaping. Cache the union of actual
+   requests by upstream URL. Concurrent requests for a resource share a
+   download. A failed capture stops the comparison.
+3. Freeze the in-memory cache. A new URL is a failed trial. No measured resource
+   request can fall back to the upstream network. This can catch a transient
+   tile or glyph that a fast camera pass skipped during discovery. Run the
+   comparison again if capture was incomplete.
+4. Replay serially, rotating the first harness each round. Delay every style,
+   tile, sprite and glyph response by `--delay`, then reserve its payload on one
+   shared FIFO link. Transfer time is decoded bytes × 8 / (Mbps × 1000)
+   milliseconds. Zero means uncapped. The model delivers whole responses,
+   without packet loss, TCP startup, compression or jitter. It leaves control
+   traffic untouched. OS scheduling and device transport still add latency.
+
+## Implement a harness
+
+Add a version directory under `harnesses/<sdk>/` with a file ending in
+`harness.json`. Give every runnable variant a unique ID, for example
+`gl-js-6.22`. Include protocol, SDK, engine, both versions and surface. Keep
+older directories when adding releases. Pin each variant to its own artifact and
+keep the appropriate package or build lock. Update the module route when serving
+another GL JS distribution. Use a distinct binary path for a second compiled
+version.
+
+A `command` array starts a child without a shell. The runner substitutes `$dir`
+in each argument, appends a local job URL and reads one JSON trace from the
+final line of stdout. Send diagnostics to stderr. A manifest without `command`
+selects a companion app. Poll `GET /next/<id>` until it returns a job instead of
+204, then POST the JSON trace to `trace` relative to the job's style URL. A
+trial has its action duration plus 90 seconds to finish.
+
+Create a fresh map, set the initial camera, start a monotonic clock immediately
+before setting the style and record render callbacks after style load. Record
+the first map load completion, wait 500 ms and record the actual sequence start.
+Dispatch each due sample, skipping superseded samples within the same action and
+always delivering the endpoint. Record each dispatched index and time. Continue
+observing for one second after the final action. The offscreen drivers request
+changed frames at 60 Hz. Only completed map frame events enter the trace. Return
+errors even when some frames rendered.
+
+## Interpret a trace
+
+- **First frame** measures style assignment to the first post-style render
+  callback. It can contain partial geometry. **Load** ends at the SDK's initial
+  map load callback. Neither includes app startup, device creation, scenario
+  download or GPU target setup.
+- **Next frame** measures the first command of an action to the following render
+  event in that window, including the tail for the last action. A missing event
+  yields null. This is a responsiveness proxy. It cannot identify the particular
+  frame that presented a change or measure touch-to-photon latency.
+- **Cadence** uses half-open action windows, including the gap from the start to
+  the first callback and from the last callback to the end. Percentiles use
+  nearest rank. Count each 1/60-second interval containing a callback once. A
+  120 Hz display can fill a slot only once. Boundary phase still matters. Jump
+  holds and 10 Hz data updates intentionally omit cadence.
+- **Dispatch lag** is actual minus scheduled time for delivered samples. Compare
+  it with omitted samples and frame gaps. The binding's timer, scheduler and
+  event-delivery costs affect all three.
+- **Tile serve p95** measures request arrival through response scheduling on the
+  local server. Tile count and bytes describe demand. Rendering, parsing and
+  presentation are outside that interval. Use load time to interpret the visible
+  effect of delayed resources.
+- **Invalid trials** carry an error and produce no summary. Traces with missing
+  endpoints, reversed clocks, SDK errors, zero tiles or resource misses cannot
+  silently appear as fast results. The process exits nonzero.
+
+No synthetic overall score is computed. Repeat on the same host and inspect
+individual rounds, including their order, before drawing conclusions. Results
+from different runs can use different upstream styles and data.
