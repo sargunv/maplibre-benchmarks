@@ -29,7 +29,7 @@ class MainActivity : Activity() {
   private var current: MapView? = null
   private var active = false
   private var polling = false
-  private val origin by lazy { intent.getStringExtra("origin") ?: "http://10.0.2.2:7357" }
+  private val origin by lazy { intent.getStringExtra("origin") ?: "http://127.0.0.1:7357" }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)

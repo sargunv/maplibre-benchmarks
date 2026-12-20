@@ -11,6 +11,7 @@ import { platform, arch, release, cpus } from "node:os";
 import { dirname } from "node:path";
 import { parseArgs, promisify } from "node:util";
 
+import { reverse } from "./desktop/android.ts";
 import { gallery } from "./gallery.ts";
 import { metrics, snapshot, type RequestTiming } from "./measure.ts";
 import { probe, sampler } from "./memory.ts";
@@ -158,7 +159,10 @@ const origin = "http://" + host + ":" + args.port;
 server.listen(Number(args.port), host);
 await once(server, "listening");
 console.log(origin, output);
+let disconnect: (() => Promise<void>) | undefined;
 try {
+  if (args.android && host === "127.0.0.1")
+    disconnect = await reverse(args.android, args.port);
   for (const name of args.scenario === "all"
     ? scenarios
     : args.scenario.split(",")) {
@@ -507,6 +511,7 @@ try {
   }
 } finally {
   server.close();
+  await disconnect?.();
   if (args.proof) writeFileSync(output + "/index.html", gallery(proofs));
   server.closeAllConnections();
   const report: Report & { proof: boolean } = {

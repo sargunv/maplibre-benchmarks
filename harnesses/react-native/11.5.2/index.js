@@ -7,7 +7,7 @@ import {
 import React, { useEffect, useRef, useState } from "react";
 import { AppRegistry, PixelRatio, Platform, View } from "react-native";
 
-const host = Platform.OS === "ios" ? "127.0.0.1" : "10.0.2.2";
+const host = "127.0.0.1";
 const next = "http://" + host + ":7357/next/react-native-" + Platform.OS;
 const view = ({ lon, lat, zoom, pitch, bearing }) => ({
   center: [lon, lat],

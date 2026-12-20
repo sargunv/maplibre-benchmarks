@@ -1,0 +1,72 @@
+name: Build harness packages
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  hosts:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-26]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libepoxy-dev libegl-mesa0 libvulkan-dev ninja-build
+      - run: mise -E flutter install
+      - run: mise run desktop
+      - run: mise run jvm
+      - run: mise run hosts -- desktop
+      - run: mise x -- node src/desktop/pack.ts host
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.os }}
+          path: .work/packages/*.tar.gz
+          if-no-files-found: error
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - run: mise -E flutter install
+      - run: mise run hosts -- web
+      - run: mise x -- node src/desktop/pack.ts web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web
+          path: .work/packages/*.tar.gz
+          if-no-files-found: error
+  wrappers:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [android, ios]
+        sdk: [native, compose, react-native, flutter, flutter-gl]
+    runs-on: ${{ matrix.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - if: matrix.platform == 'android'
+        run:
+          sdkmanager "platforms;android-37.2" "cmake;3.22.1" "ndk;28.2.13676358"
+      - if: matrix.sdk == 'react-native'
+        run: mise -E react install
+      - if: startsWith(matrix.sdk, 'flutter')
+        run: mise -E flutter install
+      - run: mise run mobile -- ${{ matrix.platform }} ${{ matrix.sdk }}
+        env:
+          PACK_MOBILE: "1"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.platform }}-${{ matrix.sdk }}
+          path: .work/packages/*.tar.gz
+          if-no-files-found: error

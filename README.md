@@ -247,9 +247,11 @@ host GPU and load.
 
 Replace `all` in the build command with `native`, `compose`, `react-native`,
 `flutter` or `flutter-gl` to build just one app. Omit the device argument to
-build without installing. The wrapper apps use port 7357 at `10.0.2.2` on
-Android or `127.0.0.1` on iOS. With no device switch on the benchmark command,
-leave the selected app open in the foreground to poll for jobs.
+build without installing. The mobile apps use port 7357 at `127.0.0.1`. Rebuild
+Android companions after the switch to loopback. The runner sets up
+`adb reverse` for the selected phone or emulator. For manual launch, run
+`adb reverse tcp:7357 tcp:7357` first. With no device switch on the benchmark
+command, leave the selected app open in the foreground to poll for jobs.
 
 #### Standalone native apps
 
@@ -257,7 +259,7 @@ leave the selected app open in the foreground to poll for jobs.
   `mise run android`. Install the release APK from
   `harnesses/android/13.8.0/build/outputs/apk/release/` on an emulator and open
   MapLibre Bench. This local release build uses the debug signing key. The
-  emulator reaches the controller at `http://10.0.2.2:7357`.
+  device reaches the controller through `adb reverse`.
 - **iOS** requires macOS and Xcode. Run `mise run ios`, open the generated
   `harnesses/ios/7.1.0/MapLibreBench.xcodeproj` and run the release scheme on a
   simulator. It uses `http://127.0.0.1:7357`.

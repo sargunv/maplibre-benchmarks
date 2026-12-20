@@ -200,6 +200,16 @@ for (const sdk of name === "all" ? sdks : [name]) {
   const app = build(sdk);
   process.chdir(root);
   console.log("Built", app);
+  if (process.env.PACK_MOBILE) {
+    const folder = ".work/packages/" + platform + "-" + sdk;
+    mkdirSync(folder, { recursive: true });
+    cpSync(
+      app,
+      folder + (platform === "android" ? "/bench.apk" : "/Bench.app"),
+      { recursive: true },
+    );
+    run("tar", "-czf", folder + ".tar.gz", "-C", folder, ".");
+  }
   if (device) {
     if (platform === "android") run("adb", "-s", device, "install", "-r", app);
     else run("xcrun", "simctl", "install", device, app);
