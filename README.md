@@ -5,6 +5,24 @@ describes a map and a sequence of actions. Each selected SDK runs a discovery
 pass. The runner then repeats the workload against the same frozen set of tiles,
 glyphs, sprites and data, served locally.
 
+## Run in a browser
+
+[Open the browser suite](https://code.sargunv.dev/maplibre-benchmarks/). Choose
+scenes, SDKs, lifecycle, network and rounds. Keep the tab visible while it
+captures each workload, then watch the maps replay one at a time. The seven
+targets cover GL JS plus JS and Wasm builds of Compose and both Flutter SDKs.
+Combinations missing a required capability are listed as unsupported. Use the
+CLI for transit, property and choropleth because their sources restrict browser
+requests.
+
+Select **Open report** to inspect a local `report.json` from any platform. The
+report groups comparable surfaces, separates map creation from loading and shows
+per-action frame gaps, individual rounds and resource delivery. Select a
+reference to compare relative times. Use **Save JSON** for raw data or **Save
+HTML** for an interactive file that opens offline. There is no results service
+or history. The browser only keeps the current run in memory. Capture contacts
+the public map providers. Reports and imported files stay local.
+
 ## Run a comparison
 
 Start with [mise](https://mise.jdx.dev/). A native build also needs a platform
@@ -61,11 +79,25 @@ mise run jvm
 mise run bench -- --scenario all --harness 'gl-js,ffi-python,ffi-node,ffi-kotlin,mln-c,mln-rust' --repeat 3 --delay 35 --mbps 12
 ```
 
-Open `results/<timestamp>/report.md` for the comparison. The adjacent
-`report.json` contains the SDK and engine versions, host, network settings, raw
-frame and command timestamps, per-resource request log and derived metrics.
-Times are milliseconds. With no network options the server responds as soon as
-it can. Run on a quiet machine with fixed power and display settings.
+Open `results/<timestamp>/report.html` directly in a browser, or read
+`report.md` in the terminal. The adjacent `report.json` contains the SDK and
+engine versions, host, network settings, raw frame and command timestamps,
+per-resource request log and derived metrics. Times are milliseconds. With no
+network options the server responds as soon as it can. Run on a quiet machine
+with fixed power and display settings.
+
+### Optional memory profile
+
+```sh
+mise run bench -- --scenario skyline --harness 'gl-js,ffi-node' --memory
+```
+
+After the timing rounds, the CLI runs a separate first-map replay per captured
+harness and scenario. The report shows baseline, loaded, sampled peak and
+post-disposal memory in MiB. Compare only like measurement methods on one
+device. See [memory profiling](docs/protocol.md#memory-profiling) for the
+platform-specific scopes. Rebuild installed companions before profiling. The
+hosted browser cannot measure the browser process tree.
 
 ## Scenarios
 
@@ -269,7 +301,24 @@ runs formatting and static analysis. `mise run fix` applies fixes.
 contract and builds the desktop and native mobile runners. Smoke tests check the
 six web wrappers in Chromium and both Linux desktop apps under Xvfb with an
 offline point layer. Run CI manually from GitHub Actions to build all eight
-mobile wrapper variants too. Live map downloads stay out of CI.
+mobile wrapper variants too. Regular CI uses no live map downloads.
+
+### Browser build
+
+```sh
+mise -E flutter install
+mise run hosts -- web
+mise run browser
+mise run site
+mise x -- node test/site.ts
+```
+
+Serve `dist/` over HTTPS or localhost with JS module and Wasm MIME types. To
+include previews, set `PROOF_DIR` to a GL JS gallery directory before building
+the site. The manual **Publish browser suite** workflow generates the previews
+from live sources, runs the offline report smoke test under a project subpath
+and publishes only `dist/` to GitHub Pages. Captures, galleries and reports stay
+out of Git.
 
 ## License and data
 

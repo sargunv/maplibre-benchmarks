@@ -17,7 +17,9 @@ export function pss(text: string) {
 export function footprint(text: string) {
   const match = /Physical footprint:\s*([\d.]+)\s*([BKMGT])/i.exec(text);
   if (!match) throw Error("Missing Simulator footprint");
-  return Number(match[1]) * 1024 ** "BKMGT".indexOf(match[2]!.toUpperCase());
+  return Math.round(
+    Number(match[1]) * 1024 ** "BKMGT".indexOf(match[2]!.toUpperCase()),
+  );
 }
 export function probe(
   h: Harness,
@@ -56,9 +58,9 @@ export function probe(
   const gl = h.id === "gl-js";
   return {
     method:
-      gl || h.webRoot
-        ? "Chromium process tree · USS"
-        : "Harness process tree · USS",
+      (gl || h.webRoot ? "Chromium" : "Harness") +
+      " process tree · " +
+      (process.platform === "darwin" ? "physical footprint" : "USS"),
     read: async () =>
       Number(
         await output(

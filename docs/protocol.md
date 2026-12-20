@@ -4,9 +4,9 @@
 controller validates each manifest, scenario, generated job and returned trace.
 Camera angles are degrees, with clockwise bearing from north and pitch from
 vertical. Times and durations use milliseconds. The logical viewport is 360
-× 540. Web and offscreen drivers use scale 1. Desktop windows and mobile views
-use the display density recorded in the trace. Use a screen that fits the entire
-viewport.
+× 540. CLI web and offscreen drivers use scale 1. Desktop windows and mobile
+views use the display density recorded in the trace. Use a screen that fits the
+entire viewport.
 
 ## Author a workload
 
@@ -218,6 +218,67 @@ index in `switches`. Missing the completion window invalidates the trial.
 No synthetic overall score is computed. Repeat on the same host and inspect
 individual rounds, including their order, before drawing conclusions. Results
 from different runs can use different upstream styles and data.
+
+## Browser replay and reports
+
+A Pages run uses a fresh same-origin iframe per trial. The process, browser
+caches, GPU resources and shader cache may be shared across frames. The report
+records the browser's device pixel ratio and cross-origin isolation. Compare
+within one run. The CLI launches its own Chromium with different isolation,
+display and process settings. Threaded Wasm requiring cross-origin isolation
+cannot run on the hosted site.
+
+The controlling tab prepares the scene and discovers the union of map resources
+across the selected harnesses. A scoped service worker routes requests by tab
+and trial to the in-memory replay store. The iframe's content security policy
+limits connections to local assets and data. Only map resource requests go
+through the simulated link. App and SDK files are static site assets. Browser
+tile timing ends at dispatch to the service worker and excludes delivery to the
+renderer. Cached mode skips shaping on second-map requests for paths served on
+the first map. The worker never fetches missing tiles. A miss invalidates the
+attempt. After removing the iframe, the controller can fetch missing resources
+and retry twice. Hiding the tab invalidates an active trial. Keep the tab
+foregrounded and avoid other activity during comparison.
+
+The interactive report uses a single JSON document. A negative delta means a
+shorter time relative to the selected reference in that round. The variation
+plot uses the median of available full-frame times across rounds. The timeline
+assigns each frame gap to the 100 ms interval where it starts. The first view
+supplies the main timeline for a multi-map scene. Inspect map lifetimes and
+per-view survey gaps as well. HTML exports embed the data and viewer, with no
+external requests. An exported report can include host information, user agent,
+timestamps and resource paths. Review it before sharing.
+
+## Memory profiling
+
+`--memory` adds one first-map replay after the timing rounds for each scenario
+using the same frozen resources and network profile. The controller holds job
+delivery or map creation for the baseline. After the ready event and settling
+interval, the harness awaits the loaded sample before dispatching any actions.
+The sampler waits 300 ms between periodic probes. Peak includes the baseline and
+loaded samples and ends at teardown. The controller samples again one second
+after the harness signals disposal, before it exits. JSON stores bytes. The HTML
+deltas use baseline as zero. No profiling pass contributes timing rows. If
+sampling fails, the profile records the error, the CLI exits nonzero and
+measured timing rows remain available.
+
+| Target                | Measurement boundary                                                            |
+| --------------------- | ------------------------------------------------------------------------------- |
+| CLI web               | Dedicated Chromium process tree, excluding the Playwright driver                |
+| Desktop and offscreen | Harness process and descendants, including language runtime and launcher        |
+| Android               | Package PSS from `adb shell dumpsys meminfo` on the selected `--android` device |
+| iOS Simulator         | Physical footprint from `vmmap -summary` for the app launched by `--ios`        |
+
+Process trees use unique set size (USS) via psutil on Linux and Windows and the
+sum of current physical footprints via libproc on macOS. USS excludes shared
+resident pages. Android PSS apportions shared pages. Apple's physical footprint
+uses OS memory accounting. Keep these methods separate. Browser pages lack
+access to process metrics, so use the CLI for memory comparisons.
+
+These are application-level samples. They include runtime initialization, SDK
+caches and other live allocations. Sampling can miss brief peaks and does not
+provide a complete GPU allocation count. No garbage collection is forced. Memory
+remaining after disposal alone cannot establish a leak.
 
 ## Browser diagnostics
 
