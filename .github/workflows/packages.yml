@@ -1,9 +1,16 @@
 name: Build harness packages
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      group:
+        type: choice
+        options: [all, hosts, web, android, ios]
+        default: all
 permissions:
   contents: read
 jobs:
   hosts:
+    if: inputs.group == 'all' || inputs.group == 'hosts'
     strategy:
       fail-fast: false
       matrix:
@@ -29,6 +36,7 @@ jobs:
           path: .work/packages/*.tar.gz
           if-no-files-found: error
   web:
+    if: inputs.group == 'all' || inputs.group == 'web'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,10 +52,13 @@ jobs:
           path: .work/packages/*.tar.gz
           if-no-files-found: error
   wrappers:
+    if: inputs.group != 'web' && inputs.group != 'hosts'
     strategy:
       fail-fast: false
       matrix:
-        platform: [android, ios]
+        platform:
+          ${{ fromJSON(inputs.group == 'ios' && '["ios"]' || inputs.group ==
+          'android' && '["android"]' || '["android","ios"]') }}
         sdk: [native, compose, react-native, flutter, flutter-gl]
     runs-on: ${{ matrix.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
     steps:
@@ -56,8 +67,8 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       - if: matrix.platform == 'android'
-        run:
-          sdkmanager "platforms;android-37.2" "cmake;3.22.1" "ndk;28.2.13676358"
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "cmake;3.22.1" "ndk;28.2.13676358"
       - if: matrix.sdk == 'react-native'
         run: mise -E react install
       - if: startsWith(matrix.sdk, 'flutter')

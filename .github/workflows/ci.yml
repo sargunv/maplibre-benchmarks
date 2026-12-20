@@ -44,8 +44,8 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       - if: matrix.platform == 'android'
-        run:
-          sdkmanager "platforms;android-37.2" "cmake;3.22.1" "ndk;28.2.13676358"
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "cmake;3.22.1" "ndk;28.2.13676358"
       - if: matrix.sdk == 'react-native'
         run: mise -E react install
       - if: startsWith(matrix.sdk, 'flutter')
