@@ -15,6 +15,10 @@
             "type": "string",
             "format": "uri"
         },
+        "checkpoint": {
+            "type": "string",
+            "format": "uri"
+        },
         "repeatActions": {
             "type": "boolean"
         },

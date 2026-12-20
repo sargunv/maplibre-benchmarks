@@ -252,4 +252,5 @@ async function run(style: string, warm: boolean) {
 }
 const cold = await run(plan.style, false);
 if (plan.warmStyle) cold.warm = await run(plan.warmStyle, true);
+if (plan.checkpoint) await fetch(plan.checkpoint + "/disposed");
 console.log(JSON.stringify(cold));

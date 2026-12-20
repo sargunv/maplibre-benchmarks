@@ -32,6 +32,7 @@ export async function openWebPage(
   url: string,
   fail: (error: Error) => void,
   target?: Harness["webTarget"],
+  onBrowser?: (pid: number) => void,
 ) {
   if (root && !existsSync(resolve(root, "index.html")))
     throw Error("Missing web build in " + root);
@@ -40,6 +41,12 @@ export async function openWebPage(
     headless: !process.env.HEADED,
   });
   try {
+    if (onBrowser) {
+      const session = await browser.newBrowserCDPSession();
+      const { processInfo } = await session.send("SystemInfo.getProcessInfo");
+      onBrowser(processInfo.find((p) => p.type === "browser")!.id);
+      await session.detach();
+    }
     const page = await browser.newPage({
       viewport: { width: plan.width, height: plan.height },
       deviceScaleFactor: 1,

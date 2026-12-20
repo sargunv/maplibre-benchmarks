@@ -42,6 +42,7 @@ struct Job {
     style: String,
     #[serde(rename = "warmStyle")]
     warm_style: Option<String>,
+    checkpoint: Option<String>,
     #[serde(default, rename = "repeatActions")]
     repeat_actions: bool,
     width: u32,
@@ -274,6 +275,9 @@ fn main() {
     if let Some(url) = &job.warm_style {
         trace["warm"] = run(&args[1], &job, url, true);
     }
+    if let Some(base) = &job.checkpoint {
+        ureq::get(format!("{base}/disposed")).call().unwrap();
+    }
     println!("{trace}");
 }
 
@@ -308,6 +312,9 @@ fn run(api: &str, job: &Job, url: &str, warm: bool) -> serde_json::Value {
         pump(now() + 20.0);
     };
     pump(ready + 500.0);
+    if let Some(base) = &job.checkpoint {
+        ureq::get(format!("{base}/loaded")).call().unwrap();
+    }
     let start = now();
     let mut sent = Vec::new();
     let mut radar = 0;

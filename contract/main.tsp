@@ -109,6 +109,7 @@ model Change {
   protocol: 1;
   style: url;
   warmStyle?: url;
+  checkpoint?: url;
   repeatActions?: boolean;
   layout?: "dashboard" | "feed";
   views?: Place[];

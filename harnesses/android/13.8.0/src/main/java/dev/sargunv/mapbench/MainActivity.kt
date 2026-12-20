@@ -212,8 +212,16 @@ class MainActivity : Activity() {
           ready = now()
           view.postDelayed(
             {
-              start = now()
-              tick()
+              fun begin() {
+                start = now()
+                tick()
+              }
+              if (job.has("checkpoint"))
+                network.execute {
+                  request(job.getString("checkpoint") + "/loaded")
+                  view.post { begin() }
+                }
+              else begin()
             },
             500,
           )

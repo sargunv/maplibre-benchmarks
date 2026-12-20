@@ -2,7 +2,26 @@ import type { metrics, snapshot } from "./measure.ts";
 import type { Harness } from "./protocol.ts";
 
 type Identity = { name: string; round: number; harness: Harness };
-type Result = Identity &
+export type Report = {
+  mode?: string;
+  network: { delayMs: number; mbps: number };
+  rows: Result[];
+  host?: { platform: string; arch?: string; release?: string; cpu?: string };
+  source?: string;
+  memory?: Memory[];
+};
+export type Memory = {
+  name: string;
+  id: string;
+  method: string;
+  baseline?: number;
+  loaded?: number;
+  peak?: number;
+  retained?: number;
+  samples?: number;
+  error?: string;
+};
+export type Result = Identity &
   (
     | { invalid: string }
     | { skipped: string[] }
@@ -16,7 +35,10 @@ type Result = Identity &
           serveP95Ms: number | null;
         };
         warmResources?: ReturnType<typeof snapshot>;
-        trace: { environment: string };
+        trace: import("./protocol.ts").Trace;
+        requests?: import("./measure.ts").RequestTiming[];
+        resources?: number;
+        viewport?: number[];
       }
   );
 const ms = (value: number | null | undefined) =>
@@ -26,6 +48,7 @@ export function markdown(
   rows: Result[],
   network: { delayMs: number; mbps: number },
   mode = "cold",
+  memory: Memory[] = [],
 ) {
   const lines = [
     "# MapLibre benchmark",
@@ -120,6 +143,37 @@ export function markdown(
     ...lines,
     ...startup,
     ...actions,
+    ...(memory.length
+      ? [
+          "",
+          "## Memory · separate first-map replay",
+          "",
+          "MiB at baseline, after loading, sampled peak and one second after teardown.",
+          "",
+          "| Scenario | Harness | Method | Baseline | Loaded | Peak | After teardown |",
+          "|---|---|---|---:|---:|---:|---:|",
+          ...memory.map((r) =>
+            r.error
+              ? "| " +
+                r.name +
+                " | " +
+                r.id +
+                " | " +
+                r.error +
+                " | — | — | — | — |"
+              : "| " +
+                [
+                  r.name,
+                  r.id,
+                  r.method,
+                  ...[r.baseline, r.loaded, r.peak, r.retained].map((v) =>
+                    ms(v! / 1048576),
+                  ),
+                ].join(" | ") +
+                " |",
+          ),
+        ]
+      : []),
     ...(views.length
       ? [
           "",

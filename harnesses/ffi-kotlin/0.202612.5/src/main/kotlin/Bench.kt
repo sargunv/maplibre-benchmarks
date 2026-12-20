@@ -47,6 +47,7 @@ fun main(args: Array<String>) = runBlocking {
   require(job.getInt("protocol") == 1)
   val cold = runMap(job, false)
   if (job.has("warmStyle")) cold.put("warm", runMap(job, true))
+  if (job.has("checkpoint")) URI(job.getString("checkpoint") + "/disposed").toURL().readText()
   println(cold)
 }
 
@@ -114,6 +115,7 @@ private suspend fun runMap(job: JSONObject, warm: Boolean): JSONObject {
     pump(events.now() + 20)
   }
   pump(events.ready + 500)
+  if (job.has("checkpoint")) URI(job.getString("checkpoint") + "/loaded").toURL().readText()
   val start = events.now()
   val playback = !warm || job.optBoolean("repeatActions")
   var radar = 0

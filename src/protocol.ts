@@ -1,6 +1,9 @@
-import { readFileSync } from "node:fs";
-
 import { Ajv2020 } from "ajv/dist/2020.js";
+
+import harnessSchema from "../schema/Harness.json" with { type: "json" };
+import jobSchema from "../schema/Job.json" with { type: "json" };
+import scenarioSchema from "../schema/Scenario.json" with { type: "json" };
+import traceSchema from "../schema/Trace.json" with { type: "json" };
 
 export type Camera = {
   lon: number;
@@ -87,6 +90,7 @@ export type Job = {
   protocol: 1;
   style: string;
   warmStyle?: string;
+  checkpoint?: string;
   repeatActions?: boolean;
   layout?: "dashboard" | "feed";
   views?: Place[];
@@ -147,10 +151,14 @@ export type Harness = {
 };
 
 const ajv = new Ajv2020({ formats: { uri: /^https?:\/\// } });
-function parser<T>(name: string) {
-  const check = ajv.compile<T>(
-    JSON.parse(readFileSync(`schema/${name}.json`, "utf8")),
-  );
+const schemas = {
+  Scenario: scenarioSchema,
+  Harness: harnessSchema,
+  Trace: traceSchema,
+  Job: jobSchema,
+};
+function parser<T>(name: keyof typeof schemas) {
+  const check = ajv.compile<T>(schemas[name]);
   return (value: unknown): T => {
     if (!check(value))
       throw new Error(name + " " + ajv.errorsText(check.errors));

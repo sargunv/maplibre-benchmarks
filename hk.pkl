@@ -5,7 +5,7 @@ steps {
   ["dprint"] = Builtins.dprint
   ["jactionlint"] = Builtins.jactionlint
   ["vp-check"] {
-    glob = List("**/*.ts", "**/*.js")
+    glob = List("**/*.ts", "**/*.tsx", "**/*.js")
     check = "pnpm exec vp check --no-fmt"
     fix = "pnpm exec vp check --no-fmt --fix"
   }
@@ -21,7 +21,7 @@ steps {
   }
   ["ty"] {
     glob = List("**/*.py")
-    check = "uv run --locked ty check --error-on-warning harnesses"
+    check = "uv run --locked ty check --error-on-warning harnesses src"
   }
 }
 

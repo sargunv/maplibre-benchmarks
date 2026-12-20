@@ -1,4 +1,4 @@
-import { setTimeout as sleep } from "node:timers/promises";
+import { Buffer } from "buffer";
 
 import type { FeatureCollection } from "geojson";
 import type { StyleSpecification } from "maplibre-gl";
@@ -6,6 +6,10 @@ import type { StyleSpecification } from "maplibre-gl";
 import type { Scenario } from "./protocol.ts";
 import { compile } from "./protocol.ts";
 import { design } from "./scenes/index.ts";
+
+export function sleep(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
 
 export type Asset = { body: Buffer; type: string; status: number };
 export type Network = { delayMs: number; mbps: number };
@@ -36,10 +40,13 @@ async function download(url: string): Promise<Asset> {
       const res = await fetch(url, {
         redirect: "error",
         signal: AbortSignal.timeout(20000),
-        headers: {
-          "user-agent":
-            "maplibre-benchmarks/1 (+https://github.com/sargunv/maplibre-benchmarks)",
-        },
+        headers:
+          typeof window === "undefined"
+            ? {
+                "user-agent":
+                  "maplibre-benchmarks/1 (+https://github.com/sargunv/maplibre-benchmarks)",
+              }
+            : undefined,
       });
       if (!res.ok) throw Error(`${res.status} ${url}`);
       if (
@@ -309,3 +316,10 @@ export function link(network: Network) {
     }
   };
 }
+
+export const profiles = new Map([
+  ["local", [0, 0]],
+  ["wifi", [12, 50]],
+  ["cellular", [55, 10]],
+  ["constrained", [140, 2]],
+]);

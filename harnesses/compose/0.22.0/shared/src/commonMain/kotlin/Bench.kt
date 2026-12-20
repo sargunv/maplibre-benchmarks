@@ -52,6 +52,7 @@ fun Bench(platform: String, origin: String, jobUrl: String? = null) {
       delay(500)
     }
   }
+  val scope = rememberCoroutineScope()
   job?.let {
     val original = it
     var cold by remember(original) { mutableStateOf<JsonObject?>(null) }
@@ -63,8 +64,11 @@ fun Bench(platform: String, origin: String, jobUrl: String? = null) {
         else {
           val result = cold?.let { JsonObject(it + ("warm" to trace)) } ?: trace
           val style = original.getValue("style").jsonPrimitive.content
-          client.post(style.substringBeforeLast('/') + "/trace") { setBody(result.toString()) }
-          job = null
+          scope.launch {
+            if ("checkpoint" in original) job = null
+            client.post(style.substringBeforeLast('/') + "/trace") { setBody(result.toString()) }
+            job = null
+          }
         }
       }
     }
@@ -229,6 +233,14 @@ private suspend fun dispatch(
   now: () -> Double,
   apply: suspend (Int, JsonObject) -> Unit,
 ): Double {
+  job["checkpoint"]?.let { endpoint ->
+    val client = HttpClient()
+    try {
+      client.get(endpoint.jsonPrimitive.content + "/loaded").bodyAsText()
+    } finally {
+      client.close()
+    }
+  }
   val start = withFrameNanos { now() }
   var index = 0
   if (!warm || job["repeatActions"]?.jsonPrimitive?.boolean == true)

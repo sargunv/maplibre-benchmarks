@@ -13,6 +13,7 @@ import { parseArgs, promisify } from "node:util";
 
 import { gallery } from "./gallery.ts";
 import { metrics, snapshot, type RequestTiming } from "./measure.ts";
+import { probe, sampler } from "./memory.ts";
 import {
   capabilities,
   harness,
@@ -21,8 +22,9 @@ import {
   trace,
   type Trace,
 } from "./protocol.ts";
-import { markdown } from "./report.ts";
-import { Cache, link, prepare } from "./resources.ts";
+import { markdown, type Memory, type Report } from "./report.ts";
+import { Cache, link, prepare, profiles } from "./resources.ts";
+import { htmlReport } from "./standalone.ts";
 import { openWebPage } from "./web.ts";
 
 const { values: args } = parseArgs({
@@ -31,6 +33,7 @@ const { values: args } = parseArgs({
     warm: { type: "boolean" },
     mode: { type: "string" },
     network: { type: "string", default: "local" },
+    memory: { type: "boolean" },
     proof: { type: "boolean" },
     scenario: { type: "string", default: "navigation" },
     harness: { type: "string", default: "gl-js" },
@@ -112,15 +115,12 @@ if (!["cold", "warm", "cached"].includes(mode) || (args.warm && args.mode))
   throw Error("Choose --mode cold, warm or cached");
 if (
   args.proof &&
-  (args.harness !== "gl-js" || mode !== "cold" || args.repeat !== "1")
+  (args.memory ||
+    args.harness !== "gl-js" ||
+    mode !== "cold" ||
+    args.repeat !== "1")
 )
   throw Error("Use --proof with a single cold GL JS run");
-const profiles = new Map([
-  ["local", [0, 0]],
-  ["wifi", [12, 50]],
-  ["cellular", [55, 10]],
-  ["constrained", [140, 2]],
-]);
 const limits = profiles.get(args.network);
 if (!limits) throw Error("Unknown network profile " + args.network);
 const network = {
@@ -137,6 +137,7 @@ if (
 const output = "results/" + new Date().toISOString().replaceAll(":", "-");
 mkdirSync(output, { recursive: true });
 const proofs: { name: string; input: ReturnType<typeof scenario> }[] = [];
+const memory: Memory[] = [];
 const rows: Parameters<typeof markdown>[0] = [];
 let handle:
   | ((req: IncomingMessage, res: ServerResponse) => Promise<void>)
@@ -192,11 +193,22 @@ try {
       { spec, dir }: (typeof selected)[number],
       round: number,
       discarded: string[][] = [],
+      profile?: Memory,
     ) {
-      const label = [name, spec.id, round || "capture"].join("/");
+      const label = [
+        name,
+        spec.id,
+        profile ? "memory" : round || "capture",
+      ].join("/");
       console.log(
         label + (discarded.length ? " retry " + discarded.length : ""),
       );
+      let pid: number | undefined;
+      const source = profile ? probe(spec, () => pid, args.android) : undefined;
+      if (profile && source) profile.method = source.method;
+      const sampling =
+        profile && source ? sampler(profile, source.read) : undefined;
+      const paired = mode !== "cold" && !profile;
       const token = "/" + randomUUID();
       // Start before publishing the job so a previous instance can't claim it.
       if (spec.appId && spec.platform === "android" && args.android) {
@@ -217,7 +229,7 @@ try {
         );
       }
       if (spec.appId && spec.platform === "ios" && args.ios) {
-        await promisify(execFile)(
+        const launched = await promisify(execFile)(
           "xcrun",
           [
             "simctl",
@@ -228,6 +240,7 @@ try {
           ],
           { timeout: 30000 },
         );
+        pid = Number(launched.stdout.trim().split(":").at(-1));
       }
       const done = Promise.withResolvers<Trace>();
       const timeout = setTimeout(
@@ -244,7 +257,8 @@ try {
         job({
           ...plan,
           style: url + token + "/style.json",
-          ...(mode !== "cold" && {
+          ...(profile && { checkpoint: url + token + "/phase" }),
+          ...(paired && {
             warmStyle: url + token + "/warm/style.json",
             repeatActions: true,
           }),
@@ -264,6 +278,7 @@ try {
             return;
           }
           claimed = true;
+          await sampling?.checkpoint("baseline");
           console.log("Claimed", spec.id);
           res.end(JSON.stringify(makeJob("http://" + req.headers.host)));
           return;
@@ -275,7 +290,13 @@ try {
         const warm = mode !== "cold" && path.startsWith(token + "/warm/");
         const base = token + (warm ? "/warm" : "");
         const resource = path.slice(base.length);
+        if (resource.startsWith("/phase/") && sampling) {
+          await sampling.checkpoint(resource.slice(7));
+          res.end("ok");
+          return;
+        }
         if (resource === "/job") {
+          if (spec.id !== "gl-js") await sampling?.checkpoint("baseline");
           res.end(JSON.stringify(makeJob(origin)));
           return;
         }
@@ -284,6 +305,7 @@ try {
             let body = "";
             req.setEncoding("utf8");
             for await (const part of req) body += part;
+            await sampling?.checkpoint("disposed");
             done.resolve(trace(JSON.parse(body)));
             res.end("ok");
           } catch (error) {
@@ -347,6 +369,7 @@ try {
           stdio: ["ignore", "pipe", "inherit"],
         });
       if (child) {
+        pid = child.pid;
         child.on("error", done.reject);
         if (spec.launch) {
           child.stdout.pipe(process.stderr, { end: false });
@@ -380,6 +403,11 @@ try {
             url,
             done.reject,
             spec.webTarget,
+            sampling
+              ? (id) => {
+                  pid = id;
+                }
+              : undefined,
           ).catch((error: unknown) => {
             done.reject(error);
           })
@@ -389,12 +417,14 @@ try {
         if (!round) await cache.settle();
         raw.errors.push(...errors);
         const { requests, tiles } = snapshot(log.filter((r) => !r.warm));
-        const warmResources =
-          mode !== "cold" ? snapshot(log.filter((r) => r.warm)) : undefined;
+        const warmResources = paired
+          ? snapshot(log.filter((r) => r.warm))
+          : undefined;
         if (warmResources && !warmResources.tiles.count)
           raw.errors.push("No warm tile responses");
         if (!tiles.count) raw.errors.push("No tile responses");
         const summary = metrics(input, makeJob(origin), raw);
+        if (profile) return;
         if (round) {
           if (args.proof) {
             proofs.push({ name, input });
@@ -419,6 +449,7 @@ try {
           console.log(JSON.stringify(summary));
         }
       } finally {
+        sampling?.cancel();
         clearTimeout(timeout);
         child?.kill();
         handle = undefined;
@@ -455,29 +486,45 @@ try {
         }
       }
     }
+    if (args.memory)
+      for (const h of ready) {
+        const mem: Memory = { name, id: h.spec.id, method: "Unavailable" };
+        try {
+          await cache.replay(async (discarded) => {
+            const row: Memory = { name, id: h.spec.id, method: "Unavailable" };
+            await trial(h, 1, discarded, row);
+            Object.assign(mem, row);
+          });
+          if (!mem.error && (!mem.loaded || !mem.retained || !mem.baseline))
+            mem.error = "Missing lifecycle checkpoint. Rebuild this harness.";
+        } catch (e) {
+          mem.error = String(e);
+        }
+        memory.push(mem);
+        console.log("Memory", mem);
+        if (mem.error) process.exitCode = 1;
+      }
   }
 } finally {
   server.close();
   if (args.proof) writeFileSync(output + "/index.html", gallery(proofs));
   server.closeAllConnections();
-  writeFileSync(output + "/report.md", markdown(rows, network, mode));
-  writeFileSync(
-    output + "/report.json",
-    JSON.stringify(
-      {
-        mode,
-        network,
-        proof: args.proof ?? false,
-        host: {
-          platform: platform(),
-          arch: arch(),
-          release: release(),
-          cpu: cpus()[0]?.model,
-        },
-        rows,
-      },
-      null,
-      2,
-    ),
-  );
+  const report: Report & { proof: boolean } = {
+    mode,
+    network,
+    proof: args.proof ?? false,
+    source: "CLI",
+    host: {
+      platform: platform(),
+      arch: arch(),
+      release: release(),
+      cpu: cpus()[0]?.model,
+    },
+    rows,
+    ...(args.memory && { memory }),
+  };
+  writeFileSync(output + "/report.json", JSON.stringify(report, null, 2));
+  writeFileSync(output + "/report.md", markdown(rows, network, mode, memory));
+  if (!args.proof)
+    writeFileSync(output + "/report.html", await htmlReport(report));
 }

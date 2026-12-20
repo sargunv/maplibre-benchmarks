@@ -1,6 +1,5 @@
-import { gunzipSync } from "node:zlib";
-
 import { parse } from "csv-parse/sync";
+import { gunzipSync } from "fflate";
 import type { Position } from "geojson";
 
 import type { Camera, Playback, Scene } from "../protocol.ts";
@@ -16,7 +15,9 @@ import {
 } from "./base.ts";
 
 export function unpack(bytes: Buffer) {
-  return bytes[0] === 31 && bytes[1] === 139 ? gunzipSync(bytes) : bytes;
+  return new TextDecoder().decode(
+    bytes[0] === 31 && bytes[1] === 139 ? gunzipSync(bytes) : bytes,
+  );
 }
 // Arc-length sampling keeps the follow camera moving at a steady pace even
 // where the recorded track spent multiple fixes waiting at the same point.

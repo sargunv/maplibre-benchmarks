@@ -135,6 +135,22 @@
 - (void)tick:(CADisplayLink *)clock {
   double time = [self now];
   if (time < _ready + 500) return;
+  if (!_start && _job[@"checkpoint"]) {
+    _clock.paused = YES;
+    NSURL *url = [NSURL
+      URLWithString:[_job[@"checkpoint"] stringByAppendingString:@"/loaded"]];
+    [[[NSURLSession sharedSession]
+        dataTaskWithURL:url
+      completionHandler:^(
+        NSData *data, NSURLResponse *response, NSError *error
+      ) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+          self->_start = [self now];
+          self->_clock.paused = NO;
+        });
+      }] resume];
+    return;
+  }
   if (!_start) _start = time;
   if (_cold && ![_job[@"repeatActions"] boolValue]) {
     [self finish];

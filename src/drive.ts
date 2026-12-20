@@ -14,6 +14,7 @@ export async function drive(
       );
   };
   await wait(trace.ready + 500);
+  if (job.checkpoint) await fetch(job.checkpoint + "/loaded");
   trace.start = now();
   for (const [index, s] of job.samples.entries()) {
     await wait(trace.start + s.at);

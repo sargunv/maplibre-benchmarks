@@ -1,5 +1,3 @@
-import { setTimeout as delay } from "node:timers/promises";
-
 import type { FeatureCollection } from "geojson";
 
 import type { Playback, Scenario, Scene } from "../protocol.ts";
@@ -79,7 +77,7 @@ export async function design(input: Scenario, style: Style, cache: Cache) {
       case "transit": {
         // Two GTFS-RT snapshots at discovery time. Never poll during a trial.
         const a = await cache.json<Fleet>(scene.url);
-        await delay(11000);
+        await new Promise((resolve) => setTimeout(resolve, 11000));
         const b = await cache.json<Fleet>(
           scene.url + "?after=" + a.header.timestamp,
         );

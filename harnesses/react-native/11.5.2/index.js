@@ -88,7 +88,8 @@ function Trial({ job, finish, warm }) {
         }
         if (!styled || trace.ready !== null) return;
         trace.ready = now();
-        timer = setTimeout(() => {
+        timer = setTimeout(async () => {
+          if (job.checkpoint) await fetch(job.checkpoint + "/loaded");
           if (warm && !job.repeatActions) {
             trace.start = trace.end = now();
             finish(trace);
@@ -171,6 +172,7 @@ function App() {
       setCold(trace);
       return;
     }
+    if (job.checkpoint) setJob(null);
     try {
       await fetch(job.style.replace(/style\.json$/, "trace"), {
         method: "POST",

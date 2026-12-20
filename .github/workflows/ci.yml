@@ -29,6 +29,7 @@ jobs:
       - run: mise run hosts -- web
       - run: mise run browser
       - run: mise x -- node test/hosts.ts web
+      - run: mise run site && mise x -- node test/site.ts
   wrappers:
     if: github.event_name == 'workflow_dispatch'
     strategy:

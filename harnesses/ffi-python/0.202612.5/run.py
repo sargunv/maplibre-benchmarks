@@ -112,6 +112,9 @@ def main(url: str) -> None:
         raise TimeoutError("Map loading timed out")
       pump(now() + 20)
     pump(ready + 500)
+    if "checkpoint" in plan:
+      with urllib.request.urlopen(plan["checkpoint"] + "/loaded") as response:
+        response.read()
     start = now()
     playback = not warm or plan.get("repeatActions", False)
     samples = plan["samples"] if playback else []
@@ -176,6 +179,9 @@ def main(url: str) -> None:
   cold = run(plan["style"], False)
   if "warmStyle" in plan:
     cold["warm"] = run(plan["warmStyle"], True)
+  if "checkpoint" in plan:
+    with urllib.request.urlopen(plan["checkpoint"] + "/disposed") as response:
+      response.read()
   print(json.dumps(cold))
 
 

@@ -1,6 +1,6 @@
 import { contours } from "d3-contour";
+import { decode } from "fast-png";
 import type { Feature, FeatureCollection, Position } from "geojson";
-import { PNG } from "pngjs";
 
 import type { Cache } from "../resources.ts";
 import {
@@ -235,14 +235,19 @@ export async function contourLines(cache: Cache, lon: number, lat: number) {
         .replace("{z}", "12")
         .replace("{x}", String(x + u))
         .replace("{y}", String(y + v));
-      const image = PNG.sync.read((await cache.get(url)).body);
-      if (image.width !== 256 || image.height !== 256)
+      const image = decode((await cache.get(url)).body);
+      if (
+        image.depth !== 8 ||
+        image.channels < 3 ||
+        image.width !== 256 ||
+        image.height !== 256
+      )
         throw Error("Invalid elevation tile");
       for (let j = 0; j < 65536; j++) {
         const h =
-          image.data[4 * j]! * 256 +
-          image.data[4 * j + 1]! +
-          image.data[4 * j + 2]! / 256 -
+          image.data[image.channels * j]! * 256 +
+          image.data[image.channels * j + 1]! +
+          image.data[image.channels * j + 2]! / 256 -
           32768;
         elevations[
           (256 * v + Math.floor(j / 256)) * size + u * 256 + (j % 256)

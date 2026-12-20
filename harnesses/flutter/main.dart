@@ -60,6 +60,10 @@ class _RootState extends State<Root> {
     }
     final url = Uri.parse(job!['style'])
         .resolve(cold == null ? 'trace' : '../trace');
+    if (job!['checkpoint'] != null) {
+      setState(() => job = null);
+      await WidgetsBinding.instance.endOfFrame;
+    }
     await client.post(
       url,
       body: jsonEncode(cold == null ? trace : {...cold!, 'warm': trace}),
@@ -148,6 +152,9 @@ class _TrialState extends State<Trial> {
   Future<void> run() async {
     await Future<void>.delayed(const Duration(milliseconds: 500));
     await WidgetsBinding.instance.endOfFrame;
+    if (widget.job['checkpoint'] != null) {
+      await http.get(Uri.parse(widget.job['checkpoint'] + '/loaded'));
+    }
     final start = now;
     final List samples = widget.job['samples'];
     int index = 0;
