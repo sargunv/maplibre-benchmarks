@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { checkSystemLibraries } from "./macos.ts";
 import { platform } from "./model.ts";
 
 const os = platform(process.platform);
@@ -27,6 +28,7 @@ if (mac)
 const file = mac
   ? release + "/bundle/macos/" + app + "/Contents/MacOS/maplibre-benchmarks"
   : release + "/" + binary;
+checkSystemLibraries(file);
 execFileSync(resolve(file), ["--smoke-test"], {
   timeout: 60000,
   stdio: "inherit",

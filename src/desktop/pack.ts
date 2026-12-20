@@ -3,6 +3,7 @@ import { cpSync, existsSync, globSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import { harness } from "../protocol.ts";
+import { checkSystemLibraries } from "./macos.ts";
 
 const kind = process.argv[2];
 const os =
@@ -43,6 +44,7 @@ for (const file of globSync("harnesses/*/*/*harness.json")) {
   }
 }
 if (kind === "host") {
+  checkSystemLibraries("target/release/mln-bench" + ext);
   copy("target/release/mln-bench" + ext, "mln-bench" + ext);
   execFileSync(
     "jlink",

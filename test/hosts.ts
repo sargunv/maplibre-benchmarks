@@ -6,6 +6,7 @@ import { globSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname } from "node:path";
 
+import { folder, install } from "../src/desktop/packages.ts";
 import { compile, harness, trace, type Trace } from "../src/protocol.ts";
 import { openWebPage } from "../src/web.ts";
 
@@ -46,6 +47,9 @@ const apps = globSync("harnesses/*/*/*harness.json")
       (target === "linux" && spec.platform === "desktop"),
   );
 assert.ok(apps.length > 0);
+const packaged = target === "linux" && process.env.TEST_HOST_PACKAGE;
+const key = "linux-" + process.arch;
+if (packaged) await install(key, new AbortController().signal, console.log);
 for (const { path, spec } of apps) {
   const { id } = spec;
   const expand = (p: string) =>
@@ -98,6 +102,12 @@ for (const { path, spec } of apps) {
       ).catch((error: unknown) => result.reject(error))
     : undefined;
   const cmd = spec.launch?.map(expand);
+  if (cmd && packaged) {
+    if (id === "compose-desktop") {
+      cmd[0] = folder(key) + "/jre/bin/java";
+      cmd[cmd.indexOf("-cp") + 1] = folder(key) + "/" + id + "/*";
+    } else cmd[0] = folder(key) + "/" + id + "/benchmodern";
+  }
   const child =
     cmd &&
     spawn(cmd[0]!, [...cmd.slice(1), url], {

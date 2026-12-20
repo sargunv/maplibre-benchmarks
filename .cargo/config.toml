@@ -1,0 +1,7 @@
+# The development clang distribution adds a private libiconv rpath.
+# Use Apple's linker driver so packaged binaries resolve the system libraries.
+[target.aarch64-apple-darwin]
+linker = "/usr/bin/cc"
+
+[target.x86_64-apple-darwin]
+linker = "/usr/bin/cc"

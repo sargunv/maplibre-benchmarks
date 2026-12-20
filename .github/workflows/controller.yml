@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - ".cargo/config.toml"
       - "desktop/**"
       - "src/desktop/**"
       - "src/controller.ts"
@@ -26,11 +27,17 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev xvfb
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev xvfb libgl1-mesa-dri mesa-vulkan-drivers
       - if: runner.os == 'Linux'
         run: xvfb-run -a mise run package-controller
         env:
           WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+      - if: runner.os == 'Linux'
+        name: Exercise the published Linux desktop windows
+        run: xvfb-run -a mise x -- node test/hosts.ts linux
+        env:
+          TEST_HOST_PACKAGE: "1"
+          LIBGL_ALWAYS_SOFTWARE: "true"
       - if: runner.os != 'Linux'
         run: mise run package-controller
       - run:
