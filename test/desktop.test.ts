@@ -13,6 +13,7 @@ import {
   type Device,
 } from "../src/desktop/model.ts";
 import { harness } from "../src/protocol.ts";
+import { comparisonGroup } from "../src/site/read.ts";
 
 const hosts: Device = {
   key: "host",
@@ -74,6 +75,25 @@ await test("portable and OS-specific harnesses have the expected transport and p
     assert.equal(selected.filter((h) => pack(h, os) === "web").length, 6);
     assert.equal(selected.filter((h) => pack(h, os) === undefined).length, 3);
     assert.ok(selected.every((h) => !h.appId));
+  }
+});
+await test("desktop reports compare portable and native windows on their actual host", () => {
+  for (const [host, os] of [
+    ["win32", "windows"],
+    ["darwin", "macos"],
+    ["linux", "linux"],
+  ] as const) {
+    const group = (id: string) =>
+      comparisonGroup(
+        specs.find((h) => h.id === id)!,
+        host,
+      );
+    assert.equal(group("compose-desktop"), group("flutter-" + os));
+    if (host === "darwin")
+      assert.equal(group("compose-desktop"), group("compose-macos"));
+    assert.notEqual(group("compose-desktop"), group("ffi-node"));
+    assert.notEqual(group("compose-desktop"), group("gl-js"));
+    assert.equal(group("gl-js"), group("compose-web-wasm"));
   }
 });
 await test("only bounded selections and known options can be sent to the orchestrator", () => {

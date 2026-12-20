@@ -19,7 +19,8 @@ if (existsSync(folder))
   throw Error("Start with a fresh package directory: " + folder);
 mkdirSync(folder, { recursive: true });
 function copy(from: string, to: string) {
-  cpSync(from, folder + "/" + to, { recursive: true });
+  // Preserve the relative framework links inside Apple app bundles.
+  cpSync(from, folder + "/" + to, { recursive: true, verbatimSymlinks: true });
 }
 for (const file of globSync("harnesses/*/*/*harness.json")) {
   const h = harness(JSON.parse(readFileSync(file, "utf8")));

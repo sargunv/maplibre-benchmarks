@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 
 import type { Report, Result, Memory } from "../report.ts";
 import { download, standalone } from "./export.ts";
-import { parseReport } from "./read.ts";
+import { comparisonGroup, parseReport } from "./read.ts";
 export { parseReport };
 export function Brand({ children }: { children?: ReactNode }) {
   return (
@@ -636,12 +636,8 @@ export function Viewer({
   const rows = report.rows.filter((r) => r.name === name);
   const good = rows.filter((r): r is Success => "summary" in r);
   const issues = report.rows.filter((r) => "invalid" in r || "skipped" in r);
-  const groups = Map.groupBy(
-    good,
-    (r) =>
-      r.harness.surface +
-      " · " +
-      (r.harness.platform ?? (r.harness.id === "gl-js" ? "web" : "host")),
+  const groups = Map.groupBy(good, (r) =>
+    comparisonGroup(r.harness, report.host?.platform),
   );
   return (
     <>

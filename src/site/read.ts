@@ -2,6 +2,22 @@ import * as v from "valibot";
 
 import type { Report } from "../report.ts";
 
+// The portable JVM harness runs on the same host as OS-specific windows.
+export function comparisonGroup(
+  h: { id: string; surface: string; platform?: string },
+  host?: string,
+) {
+  const platform =
+    h.platform === "desktop"
+      ? host === "win32"
+        ? "windows"
+        : host === "darwin"
+          ? "macos"
+          : (host ?? "desktop")
+      : (h.platform ?? (h.id === "gl-js" ? "web" : "host"));
+  return h.surface + " · " + platform;
+}
+
 // Validate every field the viewer reads. Keep the original document (including
 // raw traces and fields from other protocol revisions) for re-export.
 const n = v.number(),
