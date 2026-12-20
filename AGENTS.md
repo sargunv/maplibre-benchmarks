@@ -7,6 +7,9 @@ Compare MapLibre renderer and SDK workloads using local resource replay.
 - `contract/` and `schema/` hold TypeSpec and emitted JSON Schema.
 - `scenarios/` holds authorable sequences. `src/` compiles and runs them.
 - `harnesses/` holds versioned implementations and manifests.
+- `desktop/` holds the Tauri shell. `src/desktop/` builds its Node sidecar and
+  connects the shared React UI in `src/site/` to the CLI runner in
+  `src/controller.ts`.
 - `test/` contains offline regression tests. `docs/protocol.md` defines the
   metrics.
 

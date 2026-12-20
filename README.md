@@ -5,6 +5,18 @@ describes a map and a sequence of actions. Each selected SDK runs a discovery
 pass. The runner then repeats the workload against the same frozen set of tiles,
 glyphs, sprites and data, served locally.
 
+## Run from the desktop
+
+[Download MapLibre Benchmarks](https://github.com/sargunv/maplibre-benchmarks/releases/tag/desktop-v0.1.0)
+for Windows x64, Linux x64 or Apple silicon. Choose this computer, an Android
+device or a booted iOS Simulator on a Mac. The app launches the SDKs one at a
+time, shows live progress and opens the same report as the browser suite. All 13
+scenarios are available. Each SDK runs in its own process with its own renderer
+version.
+
+See the [desktop guide](docs/desktop.md) for installation, device setup,
+on-demand downloads and local builds.
+
 ## Run in a browser
 
 [Open the browser suite](https://code.sargunv.dev/maplibre-benchmarks/). Choose
@@ -12,8 +24,8 @@ scenes, SDKs, lifecycle, network and rounds. Keep the tab visible while it
 captures each workload, then watch the maps replay one at a time. The seven
 targets cover GL JS plus JS and Wasm builds of Compose and both Flutter SDKs.
 Combinations missing a required capability are listed as unsupported. Use the
-CLI for transit, property and choropleth because their sources restrict browser
-requests.
+desktop app or CLI for transit, property and choropleth because their sources
+restrict browser requests.
 
 Select **Open report** to inspect a local `report.json` from any platform. The
 report groups comparable surfaces, separates map creation from loading and shows
