@@ -1,0 +1,20 @@
+{
+  "version": "0.1.0",
+  "sha256": {
+    "android-compose": "278703b05a9662ef84bcc4463c8932c44b0129030c7f57edc6b4dac55f038dc5",
+    "android-flutter-gl": "07fb4083e87fce49aff5673135f856447f78df8145d7a39a6ac031fd993ad69c",
+    "android-flutter": "9b46eb24716144268ba34ef26f4ea20d2f3ad77c90d6bc2291c88834bc766c1e",
+    "android-native": "f68090da1c13820a52369f06feb579e1f5ef03338c017533c4c62a084241a50b",
+    "android-react-native": "96a9a4fe95fe8541812eaea03495a1500de8b17755a69767ecc8ec7a19d1b53c",
+    "ios-compose": "af74510529a015df91eda8e780f0c72fb0c50ad49a0ba5b87c627e1a02f503c5",
+    "ios-flutter-gl": "d7a6bce00e868b990acb4c51c22dda9cff26a7ce3bf40aa331a376fcf7a02164",
+    "ios-flutter": "931759766928a77a915999a266152a28bbab33c6dbf9e9244fbcfe7cca77747e",
+    "ios-native": "8b06cb38485fccc7c5ea05202c36edd8eb106c58c89e0113abdfb18c99504060",
+    "ios-react-native": "5d84f451c59a88ec7dd0d8d742399ca0fbebc1538c77ac35843b6f63afb111a2",
+    "macos-arm64": "ae61b533c5d36c09eb6a3cb34ce3a55c6595e78f78e2f7a503a3a806616aabe9",
+    "previews": "d9192cbd2410f40e3db682189da52700a4ff1d5cc793f3dce00447a693520f96",
+    "linux-x64": "c81020f70d3e8eae63cc99e9ac1c57154a9ade0b19c4c905e142732720d29ccb",
+    "web": "3831ddbc62a11aa240b7a1420956b2d4a39d1acd6bb26398d0967cd71f5ef5b1",
+    "windows-x64": "ff8d4002f0acedfac958a089c3f17c5330cfe27889d5ce2aafccfab8169bce0c"
+  }
+}

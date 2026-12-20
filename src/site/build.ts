@@ -14,7 +14,8 @@ import { build } from "esbuild";
 import { harness, scenario } from "../protocol.ts";
 import { bundleViewer } from "../standalone.ts";
 
-const root = "dist/";
+const desktop = process.argv[2] === "desktop";
+const root = desktop ? "desktop/ui/" : "dist/";
 const read = (file: string) => readFileSync(file, "utf8");
 const write = (name: string, text: string) => writeFileSync(root + name, text);
 mkdirSync(root + "gl", { recursive: true });
@@ -24,6 +25,10 @@ const handoff = '<script src="../../bridge.js"></script>';
 const harnesses = [];
 for (const file of globSync("harnesses/*/*/*harness.json")) {
   const h = harness(JSON.parse(read(file)));
+  if (desktop) {
+    harnesses.push(h);
+    continue;
+  }
   if (h.id !== "gl-js" && !h.webRoot) continue;
   harnesses.push(h);
   if (!h.webRoot) continue;
@@ -38,18 +43,24 @@ for (const file of globSync("harnesses/*/*/*harness.json")) {
       .replace("<head>", "<head>" + guards + handoff),
   );
 }
-const reasons: Record<string, string> = {
-  transit: "MBTA",
-  choropleth: "US Census",
-  property: "DVF",
-};
+const reasons: Record<string, string> = desktop
+  ? {}
+  : {
+      transit: "MBTA",
+      choropleth: "US Census",
+      property: "DVF",
+    };
 const scenes = globSync("scenarios/*.json").map((file) => {
   const name = basename(file, ".json");
   const input = scenario(JSON.parse(read(file)));
   const screenshot =
     name +
     "-" +
-    (name === "dashboard" || name === "architecture" ? 1 : 0) +
+    (name === "dashboard" || name === "architecture"
+      ? 1
+      : name === "property"
+        ? 4
+        : 0) +
     ".png";
   const proof = process.env.PROOF_DIR;
   let picture;
@@ -60,29 +71,33 @@ const scenes = globSync("scenarios/*.json").map((file) => {
   return { name, input, picture, reason: reasons[name] };
 });
 write("catalog.json", JSON.stringify({ harnesses, scenes }));
-for (const name of [
-  "maplibre-gl.mjs",
-  "maplibre-gl-shared.mjs",
-  "maplibre-gl-worker.mjs",
-  "maplibre-gl.css",
-])
-  copyFileSync("node_modules/maplibre-gl/dist/" + name, root + "gl/" + name);
-write(
-  "gl/index.html",
-  "<html><head>" +
-    guards +
-    '<link rel="stylesheet" href="maplibre-gl.css"><script src="../bridge.js"></script></head><body style="margin:0"><div id="map"></div><script src="run.js"></script></body></html>',
-);
-write(
-  "bridge.js",
-  'for (const kind of ["error","unhandledrejection"]) addEventListener(kind,e=>parent.postMessage({error:String(e.message||e.reason)},location.origin));',
-);
-write("worker.js", read("src/site/worker.js"));
+if (!desktop) {
+  for (const name of [
+    "maplibre-gl.mjs",
+    "maplibre-gl-shared.mjs",
+    "maplibre-gl-worker.mjs",
+    "maplibre-gl.css",
+  ])
+    copyFileSync("node_modules/maplibre-gl/dist/" + name, root + "gl/" + name);
+  write(
+    "gl/index.html",
+    "<html><head>" +
+      guards +
+      '<link rel="stylesheet" href="maplibre-gl.css"><script src="../bridge.js"></script></head><body style="margin:0"><div id="map"></div><script src="run.js"></script></body></html>',
+  );
+  write(
+    "bridge.js",
+    'for (const kind of ["error","unhandledrejection"]) addEventListener(kind,e=>parent.postMessage({error:String(e.message||e.reason)},location.origin));',
+  );
+  write("worker.js", read("src/site/worker.js"));
+}
 write("index.html", read("src/site/index.html"));
 write("styles.css", read("src/site/styles.css"));
 write("viewer.js", await bundleViewer());
 await build({
-  entryPoints: { "gl/run": "src/site/gl.ts", app: "src/site/app.tsx" },
+  entryPoints: desktop
+    ? { app: "src/desktop/main.tsx" }
+    : { "gl/run": "src/site/gl.ts", app: "src/site/main.tsx" },
   outdir: root,
   bundle: true,
   minify: true,

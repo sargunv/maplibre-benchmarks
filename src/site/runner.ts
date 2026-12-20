@@ -31,6 +31,8 @@ export type Status = {
   action?: number;
   pass?: string;
   attempt?: number;
+  completed?: number;
+  resources?: number;
 };
 const base = new URL("./", location.href);
 function abort(signal: AbortSignal) {

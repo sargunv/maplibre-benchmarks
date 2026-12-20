@@ -33,13 +33,15 @@ function check(url: string) {
   )
     throw Error("Unknown provider " + url);
 }
-async function download(url: string): Promise<Asset> {
+async function download(url: string, stop?: AbortSignal): Promise<Asset> {
   check(url);
   for (let attempt = 0; ; attempt++) {
     try {
       const res = await fetch(url, {
         redirect: "error",
-        signal: AbortSignal.timeout(20000),
+        signal: stop
+          ? AbortSignal.any([stop, AbortSignal.timeout(20000)])
+          : AbortSignal.timeout(20000),
         headers:
           typeof window === "undefined"
             ? {
@@ -60,6 +62,7 @@ async function download(url: string): Promise<Asset> {
         status: res.status,
       };
     } catch (error) {
+      stop?.throwIfAborted();
       if (attempt === 2) throw error;
       await sleep(500 * (attempt + 1));
     }
@@ -72,8 +75,8 @@ export class Cache {
   get size() {
     return this.files.size;
   }
-  constructor(privateLoad = download) {
-    this.load = privateLoad;
+  constructor(privateLoad = download, stop?: AbortSignal) {
+    this.load = (url) => privateLoad(url, stop);
   }
   private load: typeof download;
   async get(url: string) {
@@ -317,9 +320,4 @@ export function link(network: Network) {
   };
 }
 
-export const profiles = new Map([
-  ["local", [0, 0]],
-  ["wifi", [12, 50]],
-  ["cellular", [55, 10]],
-  ["constrained", [140, 2]],
-]);
+export { profiles } from "./profiles.ts";

@@ -64,11 +64,10 @@ export function probe(
     read: async () =>
       Number(
         await output(
-          "uv",
-          "run",
-          "--locked",
-          "--no-sync",
-          "python",
+          process.env.BENCH_PYTHON ?? "uv",
+          ...(process.env.BENCH_PYTHON
+            ? []
+            : ["run", "--locked", "--no-sync", "python"]),
           "src/private_memory.py",
           processId(),
           ...(gl ? ["--browser-child"] : []),

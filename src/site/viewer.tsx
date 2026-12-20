@@ -33,13 +33,31 @@ export function short(id: string) {
   return (
     new Map([
       ["gl-js", "GL JS"],
+      ["android", "Native Android"],
+      ["ios", "Native iOS"],
+      ["compose-desktop", "Compose · JVM"],
+      ["compose-macos", "Compose · Kotlin/Native"],
+      ["ffi-node", "FFI · Node.js"],
+      ["ffi-python", "FFI · Python"],
+      ["ffi-kotlin", "FFI · Kotlin"],
+      ["mln-c", "mln-rs · C"],
+      ["mln-rust", "mln-rs · Rust"],
       ["compose-web-wasm", "Compose · Wasm"],
       ["compose-web-js", "Compose · JS"],
       ["flutter-web", "Flutter maplibre · JS"],
       ["flutter-web-wasm", "Flutter maplibre · Wasm"],
       ["flutter-gl-web", "Flutter GL · JS"],
       ["flutter-gl-web-wasm", "Flutter GL · Wasm"],
-    ]).get(id) ?? id
+    ]).get(id) ??
+    (id.startsWith("compose-")
+      ? "Compose"
+      : id.startsWith("react-native-")
+        ? "React Native"
+        : id.startsWith("flutter-gl-")
+          ? "Flutter GL"
+          : id.startsWith("flutter-")
+            ? "Flutter maplibre"
+            : id)
   );
 }
 type Success = Extract<Result, { summary: unknown }>;

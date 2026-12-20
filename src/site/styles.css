@@ -608,3 +608,111 @@ th:first-child {
     gap: 16px;
   }
 }
+
+.targetbar,
+.queue {
+  background: white;
+  border: 1px solid var(--rule);
+  border-radius: 15px;
+}
+.targetbar {
+  display: flex;
+  align-items: end;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 26px;
+  padding: 18px 20px;
+}
+.targetbar label {
+  flex: 1;
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.targetbar select {
+  min-width: 165px;
+  width: 100%;
+  color: var(--ink);
+  height: 38px;
+}
+.targetbar button {
+  height: 38px;
+}
+.devicenotes {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 10px 0;
+}
+.native .sdk {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0;
+  color: var(--muted);
+  font-weight: 400;
+  text-transform: none;
+  margin-top: 1px;
+}
+.native.setup {
+  position: static;
+}
+.native .option {
+  padding: 7px 0;
+}
+.install {
+  margin-top: 10px;
+  width: 100%;
+}
+.queue {
+  overflow: hidden;
+  width: 100%;
+}
+.queue section {
+  padding: 19px 21px;
+}
+.queue section h2 {
+  margin: 4px 0;
+}
+.queue section p {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 6px 0;
+  gap: 12px;
+}
+.queue section p span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.queue section .running,
+.queue section .running span {
+  color: var(--teal);
+  font-weight: 700;
+}
+.queue progress {
+  width: 100%;
+  height: 9px;
+  margin: 6px 0 12px;
+  accent-color: var(--teal);
+}
+.workmap {
+  position: relative;
+  height: 225px;
+  background: var(--wash);
+}
+.workmap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.workmap span {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  color: white;
+  background: #103947dd;
+  border-radius: 7px;
+  font-size: 12px;
+  padding: 5px 10px;
+}

@@ -1,0 +1,16 @@
+[package]
+name = "maplibre-benchmarks"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = { version = "2", features = ["custom-protocol"] }
+serde_json = "1"
+rfd = "0.17"
+
+[profile.release]
+strip = true

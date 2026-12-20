@@ -1,13 +1,14 @@
 import { useRef, useState } from "react";
-import { createRoot } from "react-dom/client";
+import type { ReactNode } from "react";
 
-import { capabilities, type Harness } from "../protocol.ts";
+import { capabilities } from "../capabilities.ts";
+import { profiles } from "../profiles.ts";
+import type { Harness } from "../protocol.ts";
 import type { Report } from "../report.ts";
-import { profiles } from "../resources.ts";
-import { run, type Entry, type Status } from "./runner.ts";
+import type { Entry, Status } from "./runner.ts";
 import { Brand, Viewer, parseReport, short } from "./viewer.tsx";
 
-type Catalog = { scenes: Entry[]; harnesses: Harness[] };
+export type Catalog = { scenes: Entry[]; harnesses: Harness[] };
 const order = [
   "navigation",
   "globe",
@@ -53,9 +54,36 @@ function toggle(values: string[], id: string) {
 function duration(scene: Entry) {
   return scene.input.actions.reduce((n, a) => n + a.duration, 0) / 1000;
 }
-function App({ scenes, harnesses }: Catalog) {
+export function sortCatalog(catalog: Catalog) {
+  catalog.scenes.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+  catalog.harnesses.sort(
+    (a, b) => compare.indexOf(a.id) - compare.indexOf(b.id),
+  );
+}
+export type DesktopControls = {
+  target: ReactNode;
+  options: ReactNode;
+  label: string;
+  busy: boolean;
+  state: (h: Harness) => string;
+  setup: (targets: Harness[]) => ReactNode;
+  ready: (targets: Harness[]) => boolean;
+};
+export function App({
+  scenes,
+  harnesses,
+  run,
+  desktop,
+}: Catalog & {
+  run: typeof import("./runner.ts").run;
+  desktop?: DesktopControls;
+}) {
   const [selected, pick] = useState(["navigation"]);
-  const [ids, check] = useState(["gl-js", "compose-web-wasm"]);
+  const [ids, check] = useState(
+    desktop
+      ? harnesses.slice(0, 2).map((h) => h.id)
+      : ["gl-js", "compose-web-wasm"],
+  );
   const [profile, setProfile] = useState("local");
   const [mode, setMode] = useState("cold");
   const [rounds, setRounds] = useState(1);
@@ -139,11 +167,16 @@ function App({ scenes, harnesses }: Catalog) {
       <main hidden={!!status}>
         <div className="intro">
           <div>
-            <small>Browser suite</small>
+            <small>{desktop ? "Desktop suite" : "Browser suite"}</small>
             <h1>Run benchmarks</h1>
-            <p>Compare map SDKs on this device using the same captured data.</p>
+            <p>
+              {desktop
+                ? "Compare isolated SDKs on your computer or a connected device."
+                : "Compare map SDKs on this device using the same captured data."}
+            </p>
           </div>
         </div>
+        {desktop?.target}
         {error && (
           <p className="error" role="alert">
             {error}
@@ -191,26 +224,32 @@ function App({ scenes, harnesses }: Catalog) {
                   </button>
                 ))}
             </div>
-            <details>
-              <summary>CLI-only scenarios</summary>
-              {scenes
-                .filter((s) => s.reason)
-                .map((s) => (
-                  <p key={s.name}>
-                    {names[s.name]} · {s.reason} restricts browser requests.
-                  </p>
-                ))}
-            </details>
+            {!desktop && (
+              <details>
+                <summary>CLI-only scenarios</summary>
+                {scenes
+                  .filter((s) => s.reason)
+                  .map((s) => (
+                    <p key={s.name}>
+                      {names[s.name]} · {s.reason} restricts browser requests.
+                    </p>
+                  ))}
+              </details>
+            )}
           </section>
-          <aside className="setup">
+          <aside className={desktop ? "setup native" : "setup"}>
             <div className="line">
               <h2>
-                Web harnesses <em>{ids.length}</em>
+                {desktop ? "Harnesses" : "Web harnesses"} <em>{ids.length}</em>
               </h2>
               <button
                 className="link"
                 onClick={() =>
-                  check(ids.length === harnesses.length ? [] : compare)
+                  check(
+                    ids.length === harnesses.length
+                      ? []
+                      : harnesses.map((h) => h.id),
+                  )
                 }
               >
                 {ids.length === harnesses.length ? "Clear" : "All"}
@@ -223,14 +262,24 @@ function App({ scenes, harnesses }: Catalog) {
                   checked={ids.includes(h.id)}
                   onChange={() => check(toggle(ids, h.id))}
                 />
-                <span>{short(h.id)}</span>
+                <span>
+                  {short(h.id)}
+                  {desktop && (
+                    <small className="sdk">
+                      {h.version} · {h.engine} {h.engineVersion.slice(0, 10)}
+                    </small>
+                  )}
+                </span>
                 <span className="meta">
                   {selected.length && count(h) < selected.length
                     ? count(h) + "/" + selected.length + " scenes"
-                    : h.version}
+                    : desktop
+                      ? desktop.state(h)
+                      : h.version}
                 </span>
               </label>
             ))}
+            {desktop?.setup(targets)}
             <hr />
             <label className="field">
               Lifecycle
@@ -270,7 +319,14 @@ function App({ scenes, harnesses }: Catalog) {
                 : profiles.get(profile)!.join(" ms · ") + " Mbps shared"}
               {mode === "cached" ? " · Simulated cache hits" : ""}
             </p>
-            <button className="primary" disabled={!total} onClick={start}>
+            {desktop?.options}
+            <button
+              className="primary"
+              disabled={
+                !total || desktop?.busy || (desktop && !desktop.ready(targets))
+              }
+              onClick={start}
+            >
               Run {total * rounds} {total * rounds === 1 ? "trial" : "trials"}{" "}
               <span>→</span>
             </button>
@@ -287,7 +343,46 @@ function App({ scenes, harnesses }: Catalog) {
         {credits}
       </main>
       <main className="live" hidden={!status}>
-        <div className="stage" ref={stage} />
+        <div className={desktop ? "queue" : "stage"} ref={stage}>
+          {desktop && status && (
+            <>
+              <div className="workmap">
+                {status.scene.picture && (
+                  <img alt="" src={status.scene.picture} />
+                )}
+                <span>Scenario preview</span>
+              </div>
+              <section>
+                <small>{desktop.label}</small>
+                <h2>
+                  {status.completed ?? 0} / {total * rounds} trials complete
+                </h2>
+                <progress
+                  max={total * rounds || 1}
+                  value={status.completed ?? 0}
+                />
+                {targets.map((h) => (
+                  <p
+                    className={h.id === status.harness?.id ? "running" : ""}
+                    key={h.id}
+                  >
+                    {short(h.id)}{" "}
+                    <span>
+                      {h.id === status.harness?.id
+                        ? "Active"
+                        : count(h) === 0
+                          ? "Skipped"
+                          : h.version}
+                    </span>
+                  </p>
+                ))}
+                <p className="meta">
+                  {status.resources ?? 0} captured resources
+                </p>
+              </section>
+            </>
+          )}
+        </div>
         {status && (
           <section>
             <small>
@@ -320,8 +415,9 @@ function App({ scenes, harnesses }: Catalog) {
               ))}
             </ol>
             <p className="meta">
-              Keep this tab visible. A fresh frame runs each harness in
-              sequence.
+              {desktop
+                ? "Maps run in separate windows or on the selected device. Keep them visible. Offscreen harnesses have no window."
+                : "Keep this tab visible. A fresh frame runs each harness in sequence."}
             </p>
             <button
               className="quiet"
@@ -336,13 +432,3 @@ function App({ scenes, harnesses }: Catalog) {
     </>
   );
 }
-const root = createRoot(document.getElementById("root")!);
-async function main() {
-  const catalog: Catalog = await (await fetch("catalog.json")).json();
-  catalog.scenes.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
-  catalog.harnesses.sort(
-    (a, b) => compare.indexOf(a.id) - compare.indexOf(b.id),
-  );
-  root.render(<App {...catalog} />);
-}
-void main().catch((e: unknown) => root.render(<p role="alert">{String(e)}</p>));

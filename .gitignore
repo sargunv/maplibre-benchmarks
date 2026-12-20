@@ -23,3 +23,7 @@ Pods/
 .xcode.env*
 *.jsbundle
 PrivacyInfo.xcprivacy
+
+/desktop/ui/
+/desktop/runtime/
+/desktop/gen/
