@@ -1,5 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, resolve } from "node:path";
 
@@ -164,6 +172,27 @@ function build(sdk: string) {
     );
     process.chdir("ios");
     run("xcodegen", "generate");
+    // The three generated prebuilt podspecs include local artifact paths.
+    // Keep the runner's exact podspec checksums pinned in deployment mode.
+    if (process.env.GITHUB_ACTIONS === "true") {
+      const file = "Podfile.lock";
+      writeFileSync(
+        file,
+        readFileSync(file, "utf8")
+          .replace(
+            "f60a15c456fdd67c7606b291d1a2ee14d88a101f",
+            "53ce2f5e7165356130e242682bd10e498b1cb693",
+          )
+          .replace(
+            "7912177cc6b985afa52e52a4f28d9131d10fe820",
+            "80f03c2fa6676533c25cac7026ed9cf70304de84",
+          )
+          .replace(
+            "84df47b700f93f045380c71df036b722d03c2741",
+            "951381fbab941b9372eb1084f284f2f37c775b80",
+          ),
+      );
+    }
     profile("react", "bundle", "exec", "pod", "install", "--deployment");
     return xcode(".", "MapBench", sdk, true);
   }

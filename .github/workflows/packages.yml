@@ -6,6 +6,10 @@ on:
         type: choice
         options: [all, hosts, web, android, ios]
         default: all
+      sdk:
+        type: choice
+        options: [all, native, compose, react-native, flutter, flutter-gl]
+        default: all
 permissions:
   contents: read
 jobs:
@@ -59,7 +63,10 @@ jobs:
         platform:
           ${{ fromJSON(inputs.group == 'ios' && '["ios"]' || inputs.group ==
           'android' && '["android"]' || '["android","ios"]') }}
-        sdk: [native, compose, react-native, flutter, flutter-gl]
+        sdk:
+          ${{ fromJSON(inputs.sdk == 'all' &&
+          '["native","compose","react-native","flutter","flutter-gl"]' ||
+          format('["{0}"]', inputs.sdk)) }}
     runs-on: ${{ matrix.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
